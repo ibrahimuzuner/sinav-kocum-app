@@ -25,15 +25,18 @@ class PdfExamParserService {
 
       for (int i = 0; i < totalPages; i++) {
         try {
-          final pageText = extractor.extractText(startPageIndex: i, endPageIndex: i);
-          if (pageText.trim().isEmpty) continue;
+          final rawText = extractor.extractText(startPageIndex: i, endPageIndex: i);
+          if (rawText.trim().isEmpty) continue;
+
+          // Optik okuyuculardaki null byte (\u0000) ve bozuk OCR karakterlerini temizle
+          final pageText = _cleanOcrText(rawText);
 
           // Karne sayfası mı? (Soru Doğru Yanlış Boş Net ve TYT/AYT/LGS dersleri içerir)
           if (_isKarnePage(pageText)) {
             final parsed = _parseKarnePage(pageText);
             if (parsed != null) {
               karneResults.add(parsed);
-              if (globalExamTitle.isEmpty && parsed.examTitle.isNotEmpty) {
+              if (globalExamTitle.isEmpty && parsed.examTitle.isNotEmpty && parsed.examTitle != 'Genel Deneme') {
                 globalExamTitle = parsed.examTitle;
               }
             }
@@ -49,9 +52,10 @@ class PdfExamParserService {
         // 2. Eğer bireysel karne bulunamadıysa, toplu okul/şube net tablosunu tara
         for (int i = 0; i < totalPages; i++) {
           try {
-            final pageText = extractor.extractText(startPageIndex: i, endPageIndex: i);
-            if (pageText.trim().isEmpty) continue;
+            final rawText = extractor.extractText(startPageIndex: i, endPageIndex: i);
+            if (rawText.trim().isEmpty) continue;
 
+            final pageText = _cleanOcrText(rawText);
             final tableResults = _parseTablePage(pageText);
             results.addAll(tableResults);
           } catch (e) {
@@ -62,7 +66,7 @@ class PdfExamParserService {
 
       // 3. Başlık ve Sınav türünü tamamla
       for (final r in results) {
-        if (r.examTitle.isEmpty && globalExamTitle.isNotEmpty) {
+        if ((r.examTitle.isEmpty || r.examTitle == 'Genel Deneme') && globalExamTitle.isNotEmpty) {
           r.examTitle = globalExamTitle;
         }
         if (r.examTitle.toLowerCase().contains('ayt')) {
@@ -101,39 +105,59 @@ class PdfExamParserService {
     }
   }
 
+  /// Optik tarayıcıların ürettiği null baytları ve bozuk Türkçe OCR karakterlerini temizler
+  static String _cleanOcrText(String raw) {
+    var t = raw.replaceAll('\u0000', '');
+    // Optik tarayıcılarda ğ karakteri ASCII 1 ve ASCII 31 (\x01\x1f) şeklinde çıkabilmektedir
+    t = t.replaceAll(String.fromCharCode(1) + String.fromCharCode(31), 'ğ');
+    // Optik tarayıcılarda Ş/ş veya Ğ karakterleri yerine ^ ve _ çıkabilmektedir
+    t = t.replaceAll('^', 'Ş').replaceAll('_', 'ş');
+    // Kalan kontrol karakterlerini temizle (satır sonu ve tab hariç)
+    t = t.replaceAll(RegExp(r'[\x01-\x08\x0B\x0C\x0E-\x1F]'), '');
+    return t;
+  }
+
+  /// İsimdeki OCR hatalarını düzeltir (Örn: 0 rakamı yerine İ: SEL 0N -> SELİN, N 0SA -> NİSA)
+  static String _cleanStudentName(String name) {
+    var clean = name.trim();
+    clean = clean.replaceAll(RegExp(r'\b0\b'), 'İ');
+    clean = clean.replaceAll(' 0', 'İ').replaceAll('0 ', 'İ').replaceAll('0', 'İ');
+    clean = clean.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return clean;
+  }
+
   /// Sayfanın bir bireysel öğrenci karnesi olup olmadığını test eder
   static bool _isKarnePage(String text) {
     final lower = text.toLowerCase();
-    final hasMetrics = lower.contains('doğru') || lower.contains('dogru') || lower.contains('yanlış') || lower.contains('yanlis');
-    final hasCourses = lower.contains('türkçe') || lower.contains('turkce') || lower.contains('matematik') || lower.contains('fen');
-    final hasHeader = lower.contains('tyt') || lower.contains('ayt') || lower.contains('lgs') || lower.contains('kpss');
-    return hasMetrics && hasCourses && hasHeader;
+    final hasMetrics = (lower.contains('soru') || lower.contains('puan')) &&
+        (lower.contains('do  ru') || lower.contains('doğru') || lower.contains('dogru') || lower.contains('net') || lower.contains('yanlış') || lower.contains('yanlis'));
+    final hasCourses = lower.contains('türkçe') || lower.contains('turkce') || lower.contains('sosyal') || lower.contains('matematik') || lower.contains('fen') || lower.contains('fizik') || lower.contains('tarih');
+    final hasStudent = lower.contains('sizin yeriniz') || lower.contains('ö  renci') || lower.contains('öğrenci') || lower.contains('12-') || lower.contains('11-') || lower.contains('10-') || lower.contains('9-') || lower.contains('mezun') || lower.contains('şube') || lower.contains('okul no');
+    return (hasMetrics || lower.contains('net')) && hasCourses && hasStudent;
   }
 
   /// Tek bir karne sayfasından öğrenci ve ders netlerini ayrıştırır
   static ParsedStudentExam? _parseKarnePage(String text) {
     try {
       final lines = text.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
-      if (lines.isEmpty) return null;
+      if (lines.length < 15) return null;
 
       // 1. Sınav Adını Bul
       String examTitle = 'Genel Deneme';
-      for (final l in lines.take(6)) {
-        if (l.contains('TYT') || l.contains('AYT') || l.contains('LGS') || l.contains('TG') || l.contains('DENEME') || l.contains('SARMAL') || l.contains('ÖZDEBİR')) {
+      for (final l in lines.take(10)) {
+        if (l.contains('SARMAL') || l.contains('TYT') || l.contains('AYT') || l.contains('LGS') || l.contains('TG') || l.contains('DENEME') || l.contains('ÖZDEBİR')) {
           if (!l.startsWith('OKUL') && !l.startsWith('SINIFI') && !l.contains('NET LİSTESİ')) {
-            examTitle = l.replaceAll('%', '').trim();
+            examTitle = l.replaceAll('0', 'İ').replaceAll('1', 'I').replaceAll('%', '').trim();
             break;
           }
         }
       }
 
-      // 2. Puanı Bul (örn: 221,296 veya 231.051)
+      // 2. Puanı Bul (örn: 228,486 veya 231.051)
       double score = 0.0;
-      final scoreReg = RegExp(r'\b(\d{2,3}[,\.]\d{2,4})\b');
-      for (final l in lines.take(8)) {
-        final match = scoreReg.firstMatch(l);
-        if (match != null) {
-          final val = parseTurkishDouble(match.group(1)!);
+      for (final l in lines.take(12)) {
+        if (RegExp(r'^\d{2,3}[,\.]\d{2,4}$').hasMatch(l)) {
+          final val = parseTurkishDouble(l);
           if (val >= 100.0 && val <= 560.0) {
             score = val;
             break;
@@ -141,46 +165,84 @@ class PdfExamParserService {
         }
       }
 
-      // 3. Öğrenci Adını ve Toplam Değerleri Bul
-      // Örnek satır: "ARDA YARAMIŞ 120 29 12 79 26 ,00" veya "DURU ÖZTÜRK 120 30 6 84 28 ,50"
-      String studentName = '';
-      int totalQ = 0;
-      int totalD = 0;
-      int totalY = 0;
-      int totalB = 0;
-      double totalN = 0.0;
-
-      final summaryLineReg = RegExp(
-        r'([A-ZÇĞİÖŞÜa-zçğıöşü\s]{3,35}?)\s+(\d{2,3})\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s+([0-9\-\,\s]+)',
-      );
-
-      for (final l in lines) {
-        final match = summaryLineReg.firstMatch(l);
-        if (match != null) {
-          final candidateName = match.group(1)!.trim();
-          final q = int.tryParse(match.group(2)!) ?? 0;
-          if (q >= 40 && candidateName.split(' ').length >= 2 && !candidateName.contains('Soru') && !candidateName.contains('Toplam')) {
-            studentName = candidateName;
-            totalQ = q;
-            totalD = int.tryParse(match.group(3)!) ?? 0;
-            totalY = int.tryParse(match.group(4)!) ?? 0;
-            totalB = int.tryParse(match.group(5)!) ?? 0;
-            totalN = parseTurkishDouble(match.group(6)!);
-            break;
+      // Eğer tek satırda bulunamadıysa metin içi genel regex tara
+      if (score == 0.0) {
+        final scoreReg = RegExp(r'\b(\d{2,3}[,\.]\d{2,4})\b');
+        for (final l in lines.take(12)) {
+          final match = scoreReg.firstMatch(l);
+          if (match != null) {
+            final val = parseTurkishDouble(match.group(1)!);
+            if (val >= 100.0 && val <= 560.0) {
+              score = val;
+              break;
+            }
           }
         }
       }
 
-      // Eğer özet satırından isim çıkmadıysa sınıf altındaki satırlardan ara
-      if (studentName.isEmpty) {
-        for (int i = 0; i < lines.length; i++) {
-          if (lines[i].contains('12-') || lines[i].contains('11-') || lines[i].contains('Mezun')) {
-            if (i + 1 < lines.length) {
-              final next = lines[i + 1].replaceAll(RegExp(r'\d+'), '').trim();
-              if (next.length >= 3 && next.split(' ').length >= 2) {
-                studentName = next;
-                break;
+      // 3. Öğrenci Adı ve Genel Toplamlar
+      String studentName = '';
+      int totalQ = 0, totalD = 0, totalY = 0, totalB = 0;
+      double totalN = 0.0;
+      int? rank;
+
+      // Yöntem A: Çok satırlı optik karne yapısı (Sınıf satırının altındaki satır)
+      for (int i = 0; i < lines.length; i++) {
+        final l = lines[i];
+
+        if (studentName.isEmpty && (l.contains('12-') || l.contains('11-') || l.contains('10-') || l.contains('9-') || l.contains('Mezun'))) {
+          if (i + 1 < lines.length) {
+            final candidate = _cleanStudentName(lines[i + 1]);
+            if (!candidate.contains('Soru') && !candidate.contains('Puan') && !candidate.contains('Doğru') && candidate.split(' ').length >= 2) {
+              studentName = candidate;
+
+              // Takip eden satırlarda genel toplamlar: 120, 30, 6, 84, 28, ,50
+              if (i + 5 < lines.length) {
+                totalQ = int.tryParse(lines[i + 2]) ?? 120;
+                totalD = int.tryParse(lines[i + 3]) ?? 0;
+                totalY = int.tryParse(lines[i + 4]) ?? 0;
+                totalB = int.tryParse(lines[i + 5]) ?? 0;
+
+                if (i + 6 < lines.length) {
+                  String netStr = lines[i + 6];
+                  if (i + 7 < lines.length && lines[i + 7].startsWith(',')) {
+                    netStr = '$netStr${lines[i + 7]}';
+                  }
+                  totalN = parseTurkishDouble(netStr);
+                }
               }
+            }
+          }
+        }
+
+        // Sıralama tespiti: "(79622.)"
+        if (rank == null) {
+          final m = RegExp(r'\((\d+)\.\)').firstMatch(l);
+          if (m != null) {
+            rank = int.tryParse(m.group(1)!);
+          }
+        }
+      }
+
+      // Yöntem B: Tek satırda özet formatı (örn: "ARDA YARAMIŞ 120 29 12 79 26 ,00")
+      if (studentName.isEmpty) {
+        final summaryLineReg = RegExp(
+          r'([A-ZÇĞİÖŞÜa-zçğıöşü\s]{3,35}?)\s+(\d{2,3})\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s+([0-9\-\,\s]+)',
+        );
+
+        for (final l in lines) {
+          final match = summaryLineReg.firstMatch(l);
+          if (match != null) {
+            final candidateName = _cleanStudentName(match.group(1)!);
+            final q = int.tryParse(match.group(2)!) ?? 0;
+            if (q >= 40 && candidateName.split(' ').length >= 2 && !candidateName.contains('Soru') && !candidateName.contains('Toplam')) {
+              studentName = candidateName;
+              totalQ = q;
+              totalD = int.tryParse(match.group(3)!) ?? 0;
+              totalY = int.tryParse(match.group(4)!) ?? 0;
+              totalB = int.tryParse(match.group(5)!) ?? 0;
+              totalN = parseTurkishDouble(match.group(6)!);
+              break;
             }
           }
         }
@@ -191,18 +253,24 @@ class PdfExamParserService {
       // 4. Ders Bazlı Netleri Ayrıştır
       final List<MockExamCourseScore> courses = [];
 
-      // Desteklenen ders kalıpları
-      final coursePatterns = <String, String>{
-        'turkce': r'(?:TYT\s+)?Türkçe\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'tarih': r'Tarih-?1?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'cografya': r'Coğrafya-?1?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'felsefe': r'Felsefe(?:\s*\(Seçmeli\))?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'din': r'Din\s+Kül.*?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'matematik': r'(?:TYT\s+)?Matematik-?1?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'geometri': r'Geometri\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'fizik': r'Fizik\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'kimya': r'Kimya\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
-        'biyoloji': r'Biyoloji\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+      final courseKeywords = <String, String>{
+        'tyt türkçe': 'turkce',
+        'türkçe': 'turkce',
+        'tarih-1': 'tarih',
+        'tarih': 'tarih',
+        'coğrafya-1': 'cografya',
+        'coğrafya': 'cografya',
+        'co  rafya': 'cografya',
+        'felsefe': 'felsefe',
+        'din kül': 'din',
+        'din kültürü': 'din',
+        'matematik-1': 'matematik',
+        'matematik': 'matematik',
+        'geometri': 'geometri',
+        'fizik': 'fizik',
+        'kimya': 'kimya',
+        'biyoloji': 'biyoloji',
+        'edebiyat': 'edebiyat',
       };
 
       final courseDisplayNames = <String, String>{
@@ -216,36 +284,99 @@ class PdfExamParserService {
         'fizik': 'Fizik',
         'kimya': 'Kimya',
         'biyoloji': 'Biyoloji',
+        'edebiyat': 'Türk Dili ve Edebiyatı',
       };
 
-      for (final entry in coursePatterns.entries) {
-        final reg = RegExp(entry.value, caseSensitive: false);
-        final match = reg.firstMatch(text);
-        if (match != null) {
-          final cor = int.tryParse(match.group(2)!) ?? 0;
-          final wrg = int.tryParse(match.group(3)!) ?? 0;
-          final emp = int.tryParse(match.group(4)!) ?? 0;
-          final net = parseTurkishDouble(match.group(5)!);
+      // Çok satırlı ders bloklarını oku
+      for (int i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        final lower = line.toLowerCase();
 
-          courses.add(MockExamCourseScore(
-            courseId: entry.key,
-            courseName: courseDisplayNames[entry.key] ?? entry.key,
-            correctCount: cor,
-            wrongCount: wrg,
-            emptyCount: emp,
-            netScore: net,
-          ));
+        // Toplam blokları atla (Örn: TYT Sosyal veya TYT Fen toplamları)
+        if (lower == 'tyt sosyal' || lower == 'tyt fen' || (lower == 'tyt matematik' && lines.any((l) => l.toLowerCase() == 'matematik-1'))) {
+          continue;
+        }
+
+        String? matchedKey;
+        for (final kw in courseKeywords.keys) {
+          if (lower == kw || lower.startsWith('$kw ') || lower.endsWith(' $kw') || lower.contains(kw)) {
+            if (!lower.contains('seçmeli')) {
+              matchedKey = courseKeywords[kw];
+              break;
+            }
+          }
+        }
+
+        if (matchedKey != null && !courses.any((c) => c.courseId == matchedKey)) {
+          if (i + 5 < lines.length) {
+            final q = int.tryParse(lines[i + 1]) ?? 0;
+            final d = int.tryParse(lines[i + 2]) ?? 0;
+            final y = int.tryParse(lines[i + 3]) ?? 0;
+            final b = int.tryParse(lines[i + 4]) ?? 0;
+
+            String netStr = lines[i + 5];
+            if (i + 6 < lines.length && lines[i + 6].startsWith(',')) {
+              netStr = '$netStr${lines[i + 6]}';
+            }
+            final net = parseTurkishDouble(netStr);
+
+            if (q > 0) {
+              courses.add(MockExamCourseScore(
+                courseId: matchedKey,
+                courseName: courseDisplayNames[matchedKey] ?? matchedKey,
+                correctCount: d,
+                wrongCount: y,
+                emptyCount: b,
+                netScore: net,
+              ));
+            }
+          }
         }
       }
 
-      // 5. Sıralama bilgisi (Öğrenci Sıra No satırı)
-      int? genelSira;
+      // Eğer çok satırlıdan ders çıkmadıysa tek satır kalıplarını dene
+      if (courses.isEmpty) {
+        final coursePatterns = <String, String>{
+          'turkce': r'(?:TYT\s+)?Türkçe\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'tarih': r'Tarih-?1?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'cografya': r'Coğrafya-?1?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'felsefe': r'Felsefe(?:\s*\(Seçmeli\))?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'din': r'Din\s+Kül.*?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'matematik': r'(?:TYT\s+)?Matematik-?1?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'geometri': r'Geometri\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'fizik': r'Fizik\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'kimya': r'Kimya\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+          'biyoloji': r'Biyoloji\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9\-\,\.]+)',
+        };
+
+        for (final entry in coursePatterns.entries) {
+          final reg = RegExp(entry.value, caseSensitive: false);
+          final match = reg.firstMatch(text);
+          if (match != null) {
+            final cor = int.tryParse(match.group(2)!) ?? 0;
+            final wrg = int.tryParse(match.group(3)!) ?? 0;
+            final emp = int.tryParse(match.group(4)!) ?? 0;
+            final net = parseTurkishDouble(match.group(5)!);
+
+            courses.add(MockExamCourseScore(
+              courseId: entry.key,
+              courseName: courseDisplayNames[entry.key] ?? entry.key,
+              correctCount: cor,
+              wrongCount: wrg,
+              emptyCount: emp,
+              netScore: net,
+            ));
+          }
+        }
+      }
+
+      // 5. Sıralama bilgisi (Öğrenci Sıra No satırı varsa)
       int? kurumSira;
       final rankReg = RegExp(r'Öğrenci Sıra No\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)');
       final rankMatch = rankReg.firstMatch(text);
       if (rankMatch != null) {
         kurumSira = int.tryParse(rankMatch.group(2)!);
-        genelSira = int.tryParse(rankMatch.group(5)!);
+        rank ??= int.tryParse(rankMatch.group(5)!);
       }
 
       return ParsedStudentExam(
@@ -256,10 +387,10 @@ class PdfExamParserService {
         totalQuestions: totalQ > 0 ? totalQ : 120,
         totalCorrect: totalD,
         totalWrong: totalY,
-        totalEmpty: totalB,
+        totalEmpty: totalB > 0 ? totalB : (totalQ - (totalD + totalY)),
         totalNet: totalN,
         courseScores: courses,
-        generalRank: genelSira,
+        generalRank: rank,
         schoolRank: kurumSira,
       );
     } catch (e) {

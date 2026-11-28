@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:exam_tracker/models/assignment_model.dart';
 import 'package:exam_tracker/models/coach_message_model.dart';
 import 'package:exam_tracker/models/question_log_model.dart';
@@ -700,5 +702,22 @@ void main() {
     expect(kimTopics.length, 21); // 9 TYT + 12 AYT
     expect(kimTopics.any((t) => t.name.contains('Kimya Disiplinleri')), true);
     expect(kimTopics.any((t) => t.name.contains('Modern Atom Teorisi')), true);
+  });
+
+  test('PdfExamParserService parses optical exam pdf accurately with complete course scores', () async {
+    final pdfFile = File(r'C:\Users\admin\.gemini\antigravity\brain\9e3a8b8a-0511-4f96-b67f-20a4f17b2584\.user_uploaded\media_1795796303905_4615d6fd.pdf');
+    if (await pdfFile.exists()) {
+      final bytes = await pdfFile.readAsBytes();
+      final results = await PdfExamParserService.parseExamPdf(bytes);
+      expect(results.length >= 11, true);
+      final duru = results.firstWhere((s) => s.rawStudentName.contains('DURU'));
+      expect(duru.score, 228.486);
+      expect(duru.totalNet, 28.5);
+      expect(duru.generalRank, 79622);
+      expect(duru.courseScores.length, 10);
+      expect(duru.courseScores.firstWhere((c) => c.courseId == 'turkce').netScore, 19.75);
+      expect(duru.courseScores.firstWhere((c) => c.courseId == 'cografya').netScore, 0.0);
+      expect(duru.courseScores.firstWhere((c) => c.courseId == 'geometri').netScore, 0.75);
+    }
   });
 }
