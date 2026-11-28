@@ -6,6 +6,7 @@ import '../../providers/user_provider.dart';
 import '../../services/firebase_service.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/premium_upgrade_modal.dart';
+import 'widgets/assignment_topic_picker.dart';
 import 'widgets/teacher_student_detail_modal.dart';
 
 class _StudentAssignmentItem {
@@ -152,12 +153,25 @@ class _TeacherAssignmentsScreenState extends State<TeacherAssignmentsScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: courseCtrl,
+                  onChanged: (_) => setModalState(() {}),
                   decoration: const InputDecoration(
                     labelText: 'Ders Adı',
                     prefixIcon: Icon(Icons.book_outlined),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
+                AssignmentTopicPicker(
+                  courseName: courseCtrl.text.trim().isEmpty ? 'Matematik' : courseCtrl.text.trim(),
+                  targetExam: selectedStudent.targetExam,
+                  selectedTopic: titleCtrl.text.trim(),
+                  onTopicSelected: (topicName) {
+                    setModalState(() {
+                      titleCtrl.text = topicName;
+                    });
+                  },
+                  isDark: Theme.of(context).brightness == Brightness.dark,
+                ),
+                const SizedBox(height: 8),
                 TextField(
                   controller: titleCtrl,
                   decoration: const InputDecoration(

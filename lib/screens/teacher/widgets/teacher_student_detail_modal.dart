@@ -11,6 +11,7 @@ import '../../../services/pdf_report_service.dart';
 import '../../../utils/formatters.dart';
 import '../../mock_exams/add_mock_exam_dialog.dart';
 import '../../statistics/pdf_preview_screen.dart';
+import 'assignment_topic_picker.dart';
 import 'pdf_exam_import_dialog.dart';
 
 class TeacherStudentDetailModal extends StatefulWidget {
@@ -57,15 +58,16 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
 
   static const List<String> _quickCourses = [
     'Matematik',
+    'Geometri',
     'Türkçe',
+    'Türk Dili ve Edebiyatı',
     'Fizik',
     'Kimya',
     'Biyoloji',
-    'Geometri',
     'Tarih',
     'Coğrafya',
+    'Felsefe & Din',
     'İngilizce',
-    'Paragraf',
     'Genel Tekrar',
   ];
 
@@ -1197,12 +1199,25 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
                 const SizedBox(height: 10),
                 TextField(
                   controller: _courseController,
+                  onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     labelText: 'Ders Adı',
                     prefixIcon: Icon(Icons.book_outlined),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
+                AssignmentTopicPicker(
+                  courseName: _courseController.text.trim().isEmpty ? 'Matematik' : _courseController.text.trim(),
+                  targetExam: widget.student.targetExam,
+                  selectedTopic: _titleController.text.trim(),
+                  onTopicSelected: (topicName) {
+                    setState(() {
+                      _titleController.text = topicName;
+                    });
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(height: 8),
                 TextField(
                   controller: _titleController,
                   decoration: const InputDecoration(

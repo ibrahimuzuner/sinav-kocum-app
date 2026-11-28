@@ -628,44 +628,259 @@ class PredefinedData {
     return getAllAvailableCourses();
   }
 
+  // ==========================================
+  // TÜRKİYE RESMİ MÜFREDAT KONU LİSTELERİ (TYT & AYT)
+  // ==========================================
+
+  // --- TYT MATEMATİK (24 Konu - Kullanıcı Görsellerinden ve ÖSYM/MEB Müfredatından) ---
+  static const List<TopicModel> tytMatematikTopics = [
+    TopicModel(id: 'tyt_mat_1', courseId: 'matematik', name: 'Temel Kavramlar'),
+    TopicModel(id: 'tyt_mat_2', courseId: 'matematik', name: 'Sayı Basamakları'),
+    TopicModel(id: 'tyt_mat_3', courseId: 'matematik', name: 'Bölme ve Bölünebilme'),
+    TopicModel(id: 'tyt_mat_4', courseId: 'matematik', name: 'EBOB - EKOK'),
+    TopicModel(id: 'tyt_mat_5', courseId: 'matematik', name: 'Rasyonel Sayılar'),
+    TopicModel(id: 'tyt_mat_6', courseId: 'matematik', name: 'Birinci Dereceden Denklemler'),
+    TopicModel(id: 'tyt_mat_7', courseId: 'matematik', name: 'Basit Eşitsizlikler'),
+    TopicModel(id: 'tyt_mat_8', courseId: 'matematik', name: 'Mutlak Değer'),
+    TopicModel(id: 'tyt_mat_9', courseId: 'matematik', name: 'Üslü Sayılar'),
+    TopicModel(id: 'tyt_mat_10', courseId: 'matematik', name: 'Köklü Sayılar'),
+    TopicModel(id: 'tyt_mat_11', courseId: 'matematik', name: 'Çarpanlara Ayırma'),
+    TopicModel(id: 'tyt_mat_12', courseId: 'matematik', name: 'Oran ve Orantı'),
+    TopicModel(id: 'tyt_mat_13', courseId: 'matematik', name: 'Sayı ve Kesir Problemleri'),
+    TopicModel(id: 'tyt_mat_14', courseId: 'matematik', name: 'Yaş Problemleri'),
+    TopicModel(id: 'tyt_mat_15', courseId: 'matematik', name: 'Hız / Hareket Problemleri'),
+    TopicModel(id: 'tyt_mat_16', courseId: 'matematik', name: 'İşçi ve Havuz Problemleri'),
+    TopicModel(id: 'tyt_mat_17', courseId: 'matematik', name: 'Yüzde, Kar-Zarar ve Faiz Problemleri'),
+    TopicModel(id: 'tyt_mat_18', courseId: 'matematik', name: 'Karışım Problemleri'),
+    TopicModel(id: 'tyt_mat_19', courseId: 'matematik', name: 'Kümeler ve Kartezyen Çarpım'),
+    TopicModel(id: 'tyt_mat_20', courseId: 'matematik', name: 'Mantık'),
+    TopicModel(id: 'tyt_mat_21', courseId: 'matematik', name: 'Fonksiyonlar'),
+    TopicModel(id: 'tyt_mat_22', courseId: 'matematik', name: 'Polinomlar'),
+    TopicModel(id: 'tyt_mat_23', courseId: 'matematik', name: 'İkinci Dereceden Denklemler'),
+    TopicModel(id: 'tyt_mat_24', courseId: 'matematik', name: 'Veri ve İstatistik'),
+  ];
+
+  // --- AYT MATEMATİK (13 Konu - Kullanıcı Görsellerinden ve ÖSYM/MEB Müfredatından) ---
+  static const List<TopicModel> aytMatematikTopics = [
+    TopicModel(id: 'ayt_mat_1', courseId: 'matematik', name: 'Temel Kavramlar ve Sayılar'),
+    TopicModel(id: 'ayt_mat_2', courseId: 'matematik', name: 'İkinci Dereceden Denklemler'),
+    TopicModel(id: 'ayt_mat_3', courseId: 'matematik', name: 'Karmaşık Sayılar'),
+    TopicModel(id: 'ayt_mat_4', courseId: 'matematik', name: 'İkinci Dereceden Eşitsizlikler ve Sistemleri'),
+    TopicModel(id: 'ayt_mat_5', courseId: 'matematik', name: 'Parabol'),
+    TopicModel(id: 'ayt_mat_6', courseId: 'matematik', name: 'Trigonometri'),
+    TopicModel(id: 'ayt_mat_7', courseId: 'matematik', name: 'Logaritma'),
+    TopicModel(id: 'ayt_mat_8', courseId: 'matematik', name: 'Diziler'),
+    TopicModel(id: 'ayt_mat_9', courseId: 'matematik', name: 'Limit ve Süreklilik'),
+    TopicModel(id: 'ayt_mat_10', courseId: 'matematik', name: 'Türev'),
+    TopicModel(id: 'ayt_mat_11', courseId: 'matematik', name: 'İntegral'),
+    TopicModel(id: 'ayt_mat_12', courseId: 'matematik', name: 'Permütasyon, Kombinasyon, Binom'),
+    TopicModel(id: 'ayt_mat_13', courseId: 'matematik', name: 'Olasılık'),
+  ];
+
+  // --- TYT GEOMETRİ (8 Konu - Kullanıcı Görsellerinden) ---
+  static const List<TopicModel> tytGeometriTopics = [
+    TopicModel(id: 'tyt_geo_1', courseId: 'geometri', name: 'Üçgende Açılar'),
+    TopicModel(id: 'tyt_geo_2', courseId: 'geometri', name: 'Özel Üçgenler (Dik, İkizkenar, Eşkenar)'),
+    TopicModel(id: 'tyt_geo_3', courseId: 'geometri', name: 'Üçgende Alan ve Benzerlik'),
+    TopicModel(id: 'tyt_geo_4', courseId: 'geometri', name: 'Açıortay, Kenarortay'),
+    TopicModel(id: 'tyt_geo_5', courseId: 'geometri', name: 'Çokgenler ve Dörtgenler'),
+    TopicModel(id: 'tyt_geo_6', courseId: 'geometri', name: 'Özel Dörtgenler (Yamuk, Paralelkenar, Eşkenar Dörtgen, Dikdörtgen, Kare, Deltoid)'),
+    TopicModel(id: 'tyt_geo_7', courseId: 'geometri', name: 'Çember ve Daire'),
+    TopicModel(id: 'tyt_geo_8', courseId: 'geometri', name: 'Katı Cisimler (Prizma, Silindir, Koni, Küre)'),
+  ];
+
+  // --- AYT GEOMETRİ (4 Konu - Kullanıcı Görsellerinden) ---
+  static const List<TopicModel> aytGeometriTopics = [
+    TopicModel(id: 'ayt_geo_1', courseId: 'geometri', name: 'Noktanın ve Doğrunun Analitik İncelenmesi'),
+    TopicModel(id: 'ayt_geo_2', courseId: 'geometri', name: 'Çemberin Analitik İncelenmesi'),
+    TopicModel(id: 'ayt_geo_3', courseId: 'geometri', name: 'Katı Cisimler (İleri Düzey)'),
+    TopicModel(id: 'ayt_geo_4', courseId: 'geometri', name: 'Dönüşüm Geometrisi'),
+  ];
+
+  // --- TYT TÜRKÇE (12 Konu - Kullanıcı Görsellerinden) ---
+  static const List<TopicModel> tytTurkceTopics = [
+    TopicModel(id: 'tyt_tur_1', courseId: 'turkce', name: 'Sözcükte Anlam'),
+    TopicModel(id: 'tyt_tur_2', courseId: 'turkce', name: 'Cümlede Anlam'),
+    TopicModel(id: 'tyt_tur_3', courseId: 'turkce', name: 'Paragraf ve Anlatım Biçimleri'),
+    TopicModel(id: 'tyt_tur_4', courseId: 'turkce', name: 'Ses Bilgisi'),
+    TopicModel(id: 'tyt_tur_5', courseId: 'turkce', name: 'Yazım Kuralları'),
+    TopicModel(id: 'tyt_tur_6', courseId: 'turkce', name: 'Noktalama İşaretleri'),
+    TopicModel(id: 'tyt_tur_7', courseId: 'turkce', name: 'Sözcüğün Yapısı / Ekler'),
+    TopicModel(id: 'tyt_tur_8', courseId: 'turkce', name: 'Sözcük Türleri (İsim, Sıfat, Zamir, Zarf, Edat, Bağlaç, Ünlem)'),
+    TopicModel(id: 'tyt_tur_9', courseId: 'turkce', name: 'Fiiller ve Fiilimsiler'),
+    TopicModel(id: 'tyt_tur_10', courseId: 'turkce', name: 'Cümlenin Ögeleri'),
+    TopicModel(id: 'tyt_tur_11', courseId: 'turkce', name: 'Cümle Türleri'),
+    TopicModel(id: 'tyt_tur_12', courseId: 'turkce', name: 'Anlatım Bozuklukları'),
+  ];
+
+  // --- AYT TÜRK DİLİ VE EDEBİYATI (12 Konu - Eklenen Müfredat) ---
+  static const List<TopicModel> aytEdebiyatTopics = [
+    TopicModel(id: 'ayt_edb_1', courseId: 'edebiyat', name: 'Güzel Sanatlar ve Edebiyat & Metin Türleri'),
+    TopicModel(id: 'ayt_edb_2', courseId: 'edebiyat', name: 'Şiir Bilgisi & Edebi Sanatlar'),
+    TopicModel(id: 'ayt_edb_3', courseId: 'edebiyat', name: 'İslamiyet Öncesi Türk Edebiyatı ve Geçiş Dönemi'),
+    TopicModel(id: 'ayt_edb_4', courseId: 'edebiyat', name: 'Halk Edebiyatı (Anonim, Âşık, Tekke)'),
+    TopicModel(id: 'ayt_edb_5', courseId: 'edebiyat', name: 'Divan Edebiyatı (Nazım, Nesir, Şairler)'),
+    TopicModel(id: 'ayt_edb_6', courseId: 'edebiyat', name: 'Tanzimat Dönemi Edebiyatı'),
+    TopicModel(id: 'ayt_edb_7', courseId: 'edebiyat', name: 'Servet-i Fünun ve Fecr-i Âti Edebiyatı'),
+    TopicModel(id: 'ayt_edb_8', courseId: 'edebiyat', name: 'Millî Edebiyat Dönemi'),
+    TopicModel(id: 'ayt_edb_9', courseId: 'edebiyat', name: 'Cumhuriyet Dönemi Türk Şiiri'),
+    TopicModel(id: 'ayt_edb_10', courseId: 'edebiyat', name: 'Cumhuriyet Dönemi Roman ve Hikâyesi'),
+    TopicModel(id: 'ayt_edb_11', courseId: 'edebiyat', name: 'Cumhuriyet Dönemi Tiyatrosu ve Öğretici Metinler'),
+    TopicModel(id: 'ayt_edb_12', courseId: 'edebiyat', name: 'Edebî Akımlar ve Dünya Edebiyatı'),
+  ];
+
+  // --- TYT FİZİK (10 Konu - Kullanıcı Görsellerinden) ---
+  static const List<TopicModel> tytFizikTopics = [
+    TopicModel(id: 'tyt_fiz_1', courseId: 'fizik', name: 'Fizik Bilimine Giriş'),
+    TopicModel(id: 'tyt_fiz_2', courseId: 'fizik', name: 'Madde ve Özellikleri'),
+    TopicModel(id: 'tyt_fiz_3', courseId: 'fizik', name: 'Hareket ve Kuvvet'),
+    TopicModel(id: 'tyt_fiz_4', courseId: 'fizik', name: 'İş, Güç ve Enerji'),
+    TopicModel(id: 'tyt_fiz_5', courseId: 'fizik', name: 'Isı, Sıcaklık ve Genleşme'),
+    TopicModel(id: 'tyt_fiz_6', courseId: 'fizik', name: 'Basınç ve Kaldırma Kuvveti'),
+    TopicModel(id: 'tyt_fiz_7', courseId: 'fizik', name: 'Elektrik'),
+    TopicModel(id: 'tyt_fiz_8', courseId: 'fizik', name: 'Manyetizma'),
+    TopicModel(id: 'tyt_fiz_9', courseId: 'fizik', name: 'Dalgalar'),
+    TopicModel(id: 'tyt_fiz_10', courseId: 'fizik', name: 'Optik'),
+  ];
+
+  // --- AYT FİZİK (7 Konu - Kullanıcı Görsellerinden) ---
+  static const List<TopicModel> aytFizikTopics = [
+    TopicModel(id: 'ayt_fiz_1', courseId: 'fizik', name: 'Kuvvet ve Hareket (Vektörler, Bağıl Hareket, Newton Yasaları, Atışlar, İtme ve Momentum)'),
+    TopicModel(id: 'ayt_fiz_2', courseId: 'fizik', name: 'Elektrik ve Manyetizma (Elektriksel Alan, Potansiyel, Sığaçlar, Manyetizma, İndüksiyon, Alternatif Akım)'),
+    TopicModel(id: 'ayt_fiz_3', courseId: 'fizik', name: 'Çembersel Hareket'),
+    TopicModel(id: 'ayt_fiz_4', courseId: 'fizik', name: 'Basit Harmonik Hareket'),
+    TopicModel(id: 'ayt_fiz_5', courseId: 'fizik', name: 'Dalga Mekaniği (Kırınım, Girişim, Doppler)'),
+    TopicModel(id: 'ayt_fiz_6', courseId: 'fizik', name: 'Atom Fiziğine Giriş ve Radyoaktivite'),
+    TopicModel(id: 'ayt_fiz_7', courseId: 'fizik', name: 'Modern Fizik ve Teknolojideki Uygulamaları'),
+  ];
+
+  // --- TYT KİMYA (9 Konu - Eklenen Müfredat) ---
+  static const List<TopicModel> tytKimyaTopics = [
+    TopicModel(id: 'tyt_kim_1', courseId: 'kimya', name: 'Kimya Disiplinleri ve Çalışma Alanları'),
+    TopicModel(id: 'tyt_kim_2', courseId: 'kimya', name: 'Kimyanın Temel Kanunları ve Kimyasal Hesaplamalar'),
+    TopicModel(id: 'tyt_kim_3', courseId: 'kimya', name: 'Atom Modelleri ve Periyodik Sistem'),
+    TopicModel(id: 'tyt_kim_4', courseId: 'kimya', name: 'Kimyasal Türler Arası Etkileşimler'),
+    TopicModel(id: 'tyt_kim_5', courseId: 'kimya', name: 'Maddenin Halleri (Katı, Sıvı, Gaz, Plazma)'),
+    TopicModel(id: 'tyt_kim_6', courseId: 'kimya', name: 'Doğa ve Kimya (Su ve Çevre Kimyası)'),
+    TopicModel(id: 'tyt_kim_7', courseId: 'kimya', name: 'Karışımlar ve Ayırma Teknikleri'),
+    TopicModel(id: 'tyt_kim_8', courseId: 'kimya', name: 'Asitler, Bazlar ve Tuzlar'),
+    TopicModel(id: 'tyt_kim_9', courseId: 'kimya', name: 'Kimya Her Yerde (Temizlik, Polimer, Kozmetik)'),
+  ];
+
+  // --- AYT KİMYA (12 Konu - Eklenen Müfredat) ---
+  static const List<TopicModel> aytKimyaTopics = [
+    TopicModel(id: 'ayt_kim_1', courseId: 'kimya', name: 'Modern Atom Teorisi ve Kuantum'),
+    TopicModel(id: 'ayt_kim_2', courseId: 'kimya', name: 'Gazlar ve Gaz Yasaları'),
+    TopicModel(id: 'ayt_kim_3', courseId: 'kimya', name: 'Sıvı Çözeltiler ve Koligatif Özellikler'),
+    TopicModel(id: 'ayt_kim_4', courseId: 'kimya', name: 'Kimyasal Tepkimelerde Enerji (Entalpi)'),
+    TopicModel(id: 'ayt_kim_5', courseId: 'kimya', name: 'Kimyasal Tepkimelerde Hız'),
+    TopicModel(id: 'ayt_kim_6', courseId: 'kimya', name: 'Kimyasal Denge'),
+    TopicModel(id: 'ayt_kim_7', courseId: 'kimya', name: 'Sulu Çözeltilerde Asit-Baz Dengesi (pH, Tampon)'),
+    TopicModel(id: 'ayt_kim_8', courseId: 'kimya', name: 'Çözünürlük Dengesi (KÇÇ)'),
+    TopicModel(id: 'ayt_kim_9', courseId: 'kimya', name: 'Kimya ve Elektrik (Piller, Elektroliz)'),
+    TopicModel(id: 'ayt_kim_10', courseId: 'kimya', name: 'Karbon Kimyasına Giriş (Hibritleşme)'),
+    TopicModel(id: 'ayt_kim_11', courseId: 'kimya', name: 'Organik Bileşikler (Hidrokarbonlar, Fonksiyonel Gruplar)'),
+    TopicModel(id: 'ayt_kim_12', courseId: 'kimya', name: 'Enerji Kaynakları ve Bilimsel Gelişmeler'),
+  ];
+
+  // --- TYT BİYOLOJİ (7 Konu - Kullanıcı Görsellerinden) ---
+  static const List<TopicModel> tytBiyolojiTopics = [
+    TopicModel(id: 'tyt_biy_1', courseId: 'biyoloji', name: 'Yaşamın Ortak Özellikleri / Canlıların Temel Bileşenleri'),
+    TopicModel(id: 'tyt_biy_2', courseId: 'biyoloji', name: 'Hücre ve Organelleri'),
+    TopicModel(id: 'tyt_biy_3', courseId: 'biyoloji', name: 'Hücre Zarından Madde Geçişleri'),
+    TopicModel(id: 'tyt_biy_4', courseId: 'biyoloji', name: 'Canlıların Sınıflandırılması'),
+    TopicModel(id: 'tyt_biy_5', courseId: 'biyoloji', name: 'Hücre Bölünmeleri (Mitoz, Mayoz, Eşeysiz/Eşeyli Üreme)'),
+    TopicModel(id: 'tyt_biy_6', courseId: 'biyoloji', name: 'Kalıtımın Genel İlkeleri'),
+    TopicModel(id: 'tyt_biy_7', courseId: 'biyoloji', name: 'Ekoloji ve Çevre Sorunları'),
+  ];
+
+  // --- AYT BİYOLOJİ (15 Konu - Kullanıcı Görsellerinden) ---
+  static const List<TopicModel> aytBiyolojiTopics = [
+    TopicModel(id: 'ayt_biy_1', courseId: 'biyoloji', name: 'Sinir Sistemi'),
+    TopicModel(id: 'ayt_biy_2', courseId: 'biyoloji', name: 'Endokrin Sistem ve Hormonlar'),
+    TopicModel(id: 'ayt_biy_3', courseId: 'biyoloji', name: 'Duyu Organları'),
+    TopicModel(id: 'ayt_biy_4', courseId: 'biyoloji', name: 'Destek ve Hareket Sistemi'),
+    TopicModel(id: 'ayt_biy_5', courseId: 'biyoloji', name: 'Sindirim Sistemi'),
+    TopicModel(id: 'ayt_biy_6', courseId: 'biyoloji', name: 'Dolaşım ve Bağışıklık Sistemi'),
+    TopicModel(id: 'ayt_biy_7', courseId: 'biyoloji', name: 'Solunum Sistemi'),
+    TopicModel(id: 'ayt_biy_8', courseId: 'biyoloji', name: 'Üriner Sistem (Boşaltım)'),
+    TopicModel(id: 'ayt_biy_9', courseId: 'biyoloji', name: 'Üreme Sistemi ve Embriyonik Gelişim'),
+    TopicModel(id: 'ayt_biy_10', courseId: 'biyoloji', name: 'Nükleik Asitler ve Protein Sentezi'),
+    TopicModel(id: 'ayt_biy_11', courseId: 'biyoloji', name: 'Fotosentez ve Kemosentez'),
+    TopicModel(id: 'ayt_biy_12', courseId: 'biyoloji', name: 'Hücresel Solunum'),
+    TopicModel(id: 'ayt_biy_13', courseId: 'biyoloji', name: 'Bitki Biyolojisi'),
+    TopicModel(id: 'ayt_biy_14', courseId: 'biyoloji', name: 'Canlılarda Evrim ve Popülasyon Genetiği'),
+    TopicModel(id: 'ayt_biy_15', courseId: 'biyoloji', name: 'Ekosistem Ekolojisi'),
+  ];
+
+  // --- TARİH (TYT & AYT - Eklenen Müfredat) ---
+  static const List<TopicModel> tytTarihTopics = [
+    TopicModel(id: 'tyt_tar_1', courseId: 'tarih', name: 'Tarih ve Zaman'),
+    TopicModel(id: 'tyt_tar_2', courseId: 'tarih', name: 'İnsanlığın İlk Dönemleri & İlk Türk Devletleri'),
+    TopicModel(id: 'tyt_tar_3', courseId: 'tarih', name: 'İslam Medeniyetinin Doğuşu ve İlk Türk-İslam Devletleri'),
+    TopicModel(id: 'tyt_tar_4', courseId: 'tarih', name: 'Orta Çağda Dünya ve Türkiye Selçukluları'),
+    TopicModel(id: 'tyt_tar_5', courseId: 'tarih', name: 'Beylikten Devlete Osmanlı (Kuruluş ve Yükselme)'),
+    TopicModel(id: 'tyt_tar_6', courseId: 'tarih', name: 'Dünya Gücü Osmanlı (1453-1595)'),
+    TopicModel(id: 'tyt_tar_7', courseId: 'tarih', name: 'Osmanlı Kültür ve Medeniyeti'),
+    TopicModel(id: 'tyt_tar_8', courseId: 'tarih', name: 'Değişen Dünya Dengeleri Karşısında Osmanlı (1595-1774)'),
+    TopicModel(id: 'tyt_tar_9', courseId: 'tarih', name: 'Uluslararası İlişkilerde Denge Stratejisi (1774-1914)'),
+    TopicModel(id: 'tyt_tar_10', courseId: 'tarih', name: 'XX. Yüzyıl Başlarında Osmanlı ve I. Dünya Savaşı'),
+    TopicModel(id: 'tyt_tar_11', courseId: 'tarih', name: 'Millî Mücadele Hazırlık Dönemi'),
+    TopicModel(id: 'tyt_tar_12', courseId: 'tarih', name: 'Millî Mücadele Cepheleri ve Antlaşmalar'),
+    TopicModel(id: 'tyt_tar_13', courseId: 'tarih', name: 'Atatürk İlkeleri ve Türk İnkılabı'),
+    TopicModel(id: 'tyt_tar_14', courseId: 'tarih', name: 'Atatürk Dönemi Türk Dış Politikası'),
+    TopicModel(id: 'tyt_tar_15', courseId: 'tarih', name: 'II. Dünya Savaşı ve Sonrası'),
+    TopicModel(id: 'tyt_tar_16', courseId: 'tarih', name: 'Çağdaş Türk ve Dünya Tarihi'),
+  ];
+
+  // --- COĞRAFYA (TYT & AYT - Eklenen Müfredat) ---
+  static const List<TopicModel> tytCografyaTopics = [
+    TopicModel(id: 'tyt_cog_1', courseId: 'cografya', name: 'Doğa ve İnsan / Harita Bilgisi'),
+    TopicModel(id: 'tyt_cog_2', courseId: 'cografya', name: 'Dünya’nın Şekli ve Hareketleri'),
+    TopicModel(id: 'tyt_cog_3', courseId: 'cografya', name: 'İklim Elemanları (Sıcaklık, Basınç, Rüzgar, Nem, Yağış)'),
+    TopicModel(id: 'tyt_cog_4', courseId: 'cografya', name: 'Büyük İklim Tipleri ve Türkiye’nin İklimi'),
+    TopicModel(id: 'tyt_cog_5', courseId: 'cografya', name: 'İç ve Dış Kuvvetler (Yerşekilleri)'),
+    TopicModel(id: 'tyt_cog_6', courseId: 'cografya', name: 'Su, Toprak ve Bitki Varlığı'),
+    TopicModel(id: 'tyt_cog_7', courseId: 'cografya', name: 'Nüfus, Yerleşme ve Göç'),
+    TopicModel(id: 'tyt_cog_8', courseId: 'cografya', name: 'Türkiye’nin Fiziki ve Beşeri Coğrafyası'),
+    TopicModel(id: 'tyt_cog_9', courseId: 'cografya', name: 'Ekonomik Faaliyetler, Tarım ve Hayvancılık'),
+    TopicModel(id: 'tyt_cog_10', courseId: 'cografya', name: 'Madenler, Enerji Kaynakları ve Sanayi'),
+    TopicModel(id: 'tyt_cog_11', courseId: 'cografya', name: 'Ulaşım, Ticaret ve Turizm'),
+    TopicModel(id: 'tyt_cog_12', courseId: 'cografya', name: 'Doğal Afetler ve Çevre-Toplum'),
+  ];
+
+  // --- FELSEFE & DİN KÜLTÜRÜ (TYT & AYT - Eklenen Müfredat) ---
+  static const List<TopicModel> tytFelsefeDinTopics = [
+    TopicModel(id: 'tyt_fel_1', courseId: 'felsefe', name: 'Felsefeye Giriş ve Felsefi Düşünce'),
+    TopicModel(id: 'tyt_fel_2', courseId: 'felsefe', name: 'Bilgi Felsefesi (Epistemoloji)'),
+    TopicModel(id: 'tyt_fel_3', courseId: 'felsefe', name: 'Varlık Felsefesi (Ontoloji)'),
+    TopicModel(id: 'tyt_fel_4', courseId: 'felsefe', name: 'Ahlak Felsefesi (Etik)'),
+    TopicModel(id: 'tyt_fel_5', courseId: 'felsefe', name: 'Din ve Siyaset Felsefesi'),
+    TopicModel(id: 'tyt_fel_6', courseId: 'felsefe', name: 'Sanat ve Bilim Felsefesi'),
+    TopicModel(id: 'tyt_din_1', courseId: 'din_kulturu', name: 'İnanç ve İbadet Esasları (Din Kültürü)'),
+    TopicModel(id: 'tyt_din_2', courseId: 'din_kulturu', name: 'Ahlak, Değerler ve Aile'),
+    TopicModel(id: 'tyt_din_3', courseId: 'din_kulturu', name: 'Din, Kültür ve Medeniyet'),
+    TopicModel(id: 'tyt_din_4', courseId: 'din_kulturu', name: 'Yaşayan Dünya Dinleri ve Vahiy'),
+  ];
+
   /// Tüm derslere ait konu listesi
   static List<TopicModel> getDefaultTopics() {
     return [
-      // Matematik
-      const TopicModel(id: 'mat_1', courseId: 'matematik', name: 'Temel Kavramlar & Sayı Kümeleri'),
-      const TopicModel(id: 'mat_2', courseId: 'matematik', name: 'Sayı Basamakları & Bölme-Bölünebilme'),
-      const TopicModel(id: 'mat_3', courseId: 'matematik', name: 'Rasyonel & Ondalık Sayılar'),
-      const TopicModel(id: 'mat_4', courseId: 'matematik', name: 'Basit Eşitsizlik & Mutlak Değer'),
-      const TopicModel(id: 'mat_5', courseId: 'matematik', name: 'Üslü & Köklü Sayılar'),
-      const TopicModel(id: 'mat_6', courseId: 'matematik', name: 'Çarpanlara Ayırma'),
-      const TopicModel(id: 'mat_7', courseId: 'matematik', name: 'Oran-Orantı & Problemler'),
-      const TopicModel(id: 'mat_8', courseId: 'matematik', name: 'Kümeler & Fonksiyonlar'),
-      const TopicModel(id: 'mat_9', courseId: 'matematik', name: 'Polinomlar & 2. Dereceden Denklemler'),
-      const TopicModel(id: 'mat_10', courseId: 'matematik', name: 'Trigonometri'),
-      const TopicModel(id: 'mat_11', courseId: 'matematik', name: 'Logaritma & Diziler'),
-      const TopicModel(id: 'mat_12', courseId: 'matematik', name: 'Limit, Süreklilik & Türev'),
-      const TopicModel(id: 'mat_13', courseId: 'matematik', name: 'İntegral'),
-      const TopicModel(id: 'mat_14', courseId: 'matematik', name: 'Permütasyon, Kombinasyon & Olasılık'),
-      const TopicModel(id: 'mat_15', courseId: 'matematik', name: 'Sayısal Mantık ve Muhakeme'),
-
-      // Geometri
-      const TopicModel(id: 'geo_1', courseId: 'geometri', name: 'Doğruda ve Üçgende Açılar'),
-      const TopicModel(id: 'geo_2', courseId: 'geometri', name: 'Özel Üçgenler (Dik, İkizkenar, Eşkenar)'),
-      const TopicModel(id: 'geo_3', courseId: 'geometri', name: 'Üçgende Benzerlik ve Alan'),
-      const TopicModel(id: 'geo_4', courseId: 'geometri', name: 'Çokgenler ve Dörtgenler'),
-      const TopicModel(id: 'geo_5', courseId: 'geometri', name: 'Çember ve Daire'),
-      const TopicModel(id: 'geo_6', courseId: 'geometri', name: 'Katı Cisimler (Prizma, Piramit, Koni)'),
-      const TopicModel(id: 'geo_7', courseId: 'geometri', name: 'Analitik Geometri'),
-
-      // Türkçe
-      const TopicModel(id: 'tur_1', courseId: 'turkce', name: 'Sözcükte ve Cümlede Anlam'),
-      const TopicModel(id: 'tur_2', courseId: 'turkce', name: 'Paragrafta Anlam & Ana Düşünce'),
-      const TopicModel(id: 'tur_3', courseId: 'turkce', name: 'Yazım Kuralları ve Noktalama'),
-      const TopicModel(id: 'tur_4', courseId: 'turkce', name: 'Ses Bilgisi'),
-      const TopicModel(id: 'tur_5', courseId: 'turkce', name: 'Sözcük Türleri (İsim, Sıfat, Zamir, Zarf)'),
-      const TopicModel(id: 'tur_6', courseId: 'turkce', name: 'Cümlenin Ögeleri & Cümle Türleri'),
-      const TopicModel(id: 'tur_7', courseId: 'turkce', name: 'Anlatım Bozuklukları'),
-      const TopicModel(id: 'tur_8', courseId: 'turkce', name: 'Sözel Mantık & Çıkarım Yapma'),
+      ...tytMatematikTopics,
+      ...aytMatematikTopics,
+      ...tytGeometriTopics,
+      ...aytGeometriTopics,
+      ...tytTurkceTopics,
+      ...aytEdebiyatTopics,
+      ...tytFizikTopics,
+      ...aytFizikTopics,
+      ...tytKimyaTopics,
+      ...aytKimyaTopics,
+      ...tytBiyolojiTopics,
+      ...aytBiyolojiTopics,
+      ...tytTarihTopics,
+      ...tytCografyaTopics,
+      ...tytFelsefeDinTopics,
 
       // Vatandaşlık & Güncel Bilgiler (KPSS Özel)
       const TopicModel(id: 'vat_1', courseId: 'vatandaslik', name: 'Temel Hukuk Bilgisi & Hukukun Dalları'),
@@ -677,67 +892,6 @@ class PredefinedData {
       const TopicModel(id: 'vat_7', courseId: 'vatandaslik', name: 'Yargı Organı & Yüksek Mahkemeler'),
       const TopicModel(id: 'vat_8', courseId: 'vatandaslik', name: 'İdare Hukuku ve Türkiye İdari Teşkilatı'),
       const TopicModel(id: 'vat_9', courseId: 'vatandaslik', name: 'Uluslararası Kuruluşlar ve Güncel Olaylar'),
-
-      // Edebiyat
-      const TopicModel(id: 'edb_1', courseId: 'edebiyat', name: 'Güzel Sanatlar ve Edebiyat & Metin Türleri'),
-      const TopicModel(id: 'edb_2', courseId: 'edebiyat', name: 'Şiir Bilgisi & Edebi Sanatlar'),
-      const TopicModel(id: 'edb_3', courseId: 'edebiyat', name: 'İslamiyet Öncesi ve Geçiş Dönemi'),
-      const TopicModel(id: 'edb_4', courseId: 'edebiyat', name: 'Halk Edebiyatı'),
-      const TopicModel(id: 'edb_5', courseId: 'edebiyat', name: 'Divan Edebiyatı'),
-      const TopicModel(id: 'edb_6', courseId: 'edebiyat', name: 'Tanzimat & Servet-i Fünun Edebiyatı'),
-      const TopicModel(id: 'edb_7', courseId: 'edebiyat', name: 'Milli Edebiyat & Cumhuriyet Dönemi'),
-      const TopicModel(id: 'edb_8', courseId: 'edebiyat', name: 'Edebi Akımlar ve Dünya Edebiyatı'),
-
-      // Tarih
-      const TopicModel(id: 'tar_1', courseId: 'tarih', name: 'Tarih ve Zaman & İlk Türk Devletleri'),
-      const TopicModel(id: 'tar_2', courseId: 'tarih', name: 'İslam Tarihi ve Türk-İslam Devletleri'),
-      const TopicModel(id: 'tar_3', courseId: 'tarih', name: 'Osmanlı Devleti Kuruluş ve Yükselme'),
-      const TopicModel(id: 'tar_4', courseId: 'tarih', name: 'Osmanlı Kültür ve Medeniyeti'),
-      const TopicModel(id: 'tar_5', courseId: 'tarih', name: 'Osmanlı Dağılma Dönemi & I. Dünya Savaşı'),
-      const TopicModel(id: 'tar_6', courseId: 'tarih', name: 'Kurtuluş Savaşı Hazırlık ve Cepheler'),
-      const TopicModel(id: 'tar_7', courseId: 'tarih', name: 'Atatürk İlkeleri ve İnkılapları'),
-      const TopicModel(id: 'tar_8', courseId: 'tarih', name: 'Çağdaş Türk ve Dünya Tarihi'),
-
-      // Coğrafya
-      const TopicModel(id: 'cog_1', courseId: 'cografya', name: 'Doğa ve İnsan & Harita Bilgisi'),
-      const TopicModel(id: 'cog_2', courseId: 'cografya', name: 'Dünya’nın Şekli, Hareketleri & Konum'),
-      const TopicModel(id: 'cog_3', courseId: 'cografya', name: 'İklim Bilgisi & Türkiye’nin İklimi'),
-      const TopicModel(id: 'cog_4', courseId: 'cografya', name: 'Türkiye’nin Yerşekilleri & Su Varlığı'),
-      const TopicModel(id: 'cog_5', courseId: 'cografya', name: 'Nüfus, Yerleşme ve Göç'),
-      const TopicModel(id: 'cog_6', courseId: 'cografya', name: 'Türkiye’de Tarım ve Hayvancılık'),
-      const TopicModel(id: 'cog_7', courseId: 'cografya', name: 'Madenler, Sanayi, Ulaşım ve Ticaret'),
-      const TopicModel(id: 'cog_8', courseId: 'cografya', name: 'Çevre, Doğa ve Afetler'),
-
-      // Fizik
-      const TopicModel(id: 'fiz_1', courseId: 'fizik', name: 'Fizik Bilimine Giriş & Madde-Özellikleri'),
-      const TopicModel(id: 'fiz_2', courseId: 'fizik', name: 'Kuvvet, Hareket ve Newton Yasaları'),
-      const TopicModel(id: 'fiz_3', courseId: 'fizik', name: 'İş, Güç ve Enerji'),
-      const TopicModel(id: 'fiz_4', courseId: 'fizik', name: 'Isı, Sıcaklık ve Genleşme'),
-      const TopicModel(id: 'fiz_5', courseId: 'fizik', name: 'Elektrik ve Manyetizma'),
-      const TopicModel(id: 'fiz_6', courseId: 'fizik', name: 'Basınç ve Kaldırma Kuvveti'),
-      const TopicModel(id: 'fiz_7', courseId: 'fizik', name: 'Dalgalar & Optik'),
-      const TopicModel(id: 'fiz_8', courseId: 'fizik', name: 'Çembersel & Basit Harmonik Hareket'),
-      const TopicModel(id: 'fiz_9', courseId: 'fizik', name: 'Modern Fizik & Radyoaktivite'),
-
-      // Kimya
-      const TopicModel(id: 'kim_1', courseId: 'kimya', name: 'Kimya Bilimi ve Periyodik Sistem'),
-      const TopicModel(id: 'kim_2', courseId: 'kimya', name: 'Kimyasal Türler Arası Etkileşimler'),
-      const TopicModel(id: 'kim_3', courseId: 'kimya', name: 'Maddenin Halleri ve Gazlar'),
-      const TopicModel(id: 'kim_4', courseId: 'kimya', name: 'Kimyanın Temel Kanunları & Mol'),
-      const TopicModel(id: 'kim_5', courseId: 'kimya', name: 'Asitler, Bazlar ve Tuzlar'),
-      const TopicModel(id: 'kim_6', courseId: 'kimya', name: 'Kimyasal Tepkimelerde Enerji ve Hız'),
-      const TopicModel(id: 'kim_7', courseId: 'kimya', name: 'Kimyasal Denge & Çözünürlük Dengesi'),
-      const TopicModel(id: 'kim_8', courseId: 'kimya', name: 'Organik Kimyaya Giriş & Hidrokarbonlar'),
-
-      // Biyoloji
-      const TopicModel(id: 'biy_1', courseId: 'biyoloji', name: 'Canlıların Temel Bileşenleri'),
-      const TopicModel(id: 'biy_2', courseId: 'biyoloji', name: 'Hücre Yapısı ve Organeller'),
-      const TopicModel(id: 'biy_3', courseId: 'biyoloji', name: 'Canlıların Sınıflandırılması'),
-      const TopicModel(id: 'biy_4', courseId: 'biyoloji', name: 'Hücre Bölünmeleri & Üreme'),
-      const TopicModel(id: 'biy_5', courseId: 'biyoloji', name: 'Kalıtım ve Genetik'),
-      const TopicModel(id: 'biy_6', courseId: 'biyoloji', name: 'Ekosistem Ekolojisi'),
-      const TopicModel(id: 'biy_7', courseId: 'biyoloji', name: 'İnsan Fizyolojisi (Organ Sistemleri)'),
-      const TopicModel(id: 'biy_8', courseId: 'biyoloji', name: 'Genden Proteine & Biyoteknoloji'),
 
       // Felsefe & Din
       const TopicModel(id: 'fel_1', courseId: 'felsefe', name: 'Felsefenin Alanı ve Bilgi Felsefesi'),
@@ -975,94 +1129,28 @@ class PredefinedData {
 
     // 4. YKS - TYT & MSÜ MÜFREDATI (120 Soru)
     if (examName.contains('TYT') || examName.contains('MSÜ') || (examName.contains('YKS') && !examName.contains('AYT'))) {
-      if (courseId == 'turkce') {
-        return const [
-          TopicModel(id: 'tyt_tur_1', courseId: 'turkce', name: 'Sözcükte ve Cümlede Anlam (7 Soru)'),
-          TopicModel(id: 'tyt_tur_2', courseId: 'turkce', name: 'Paragrafta Anlam ve Yapı (22 Soru - Belirleyici)'),
-          TopicModel(id: 'tyt_tur_3', courseId: 'turkce', name: 'Ses Bilgisi, Yazım Kuralları ve Noktalama (5 Soru)'),
-          TopicModel(id: 'tyt_tur_4', courseId: 'turkce', name: 'Dil Bilgisi: Ekler, Sözcük Türleri, Cümle Ögeleri (6 Soru)'),
-        ];
-      }
-      if (courseId == 'matematik') {
-        return const [
-          TopicModel(id: 'tyt_mat_1', courseId: 'matematik', name: 'Temel Kavramlar, Sayı Basamakları, Bölünebilme (5 Soru)'),
-          TopicModel(id: 'tyt_mat_2', courseId: 'matematik', name: 'Rasyonel Sayılar, Eşitsizlik, Mutlak Değer, Üslü-Köklü (6 Soru)'),
-          TopicModel(id: 'tyt_mat_3', courseId: 'matematik', name: 'Çarpanlara Ayırma ve Oran-Orantı (2 Soru)'),
-          TopicModel(id: 'tyt_mat_4', courseId: 'matematik', name: 'Problemler: Sayı, Kesir, Yaş, Yüzde, Hız, Grafik (12 Soru)'),
-          TopicModel(id: 'tyt_mat_5', courseId: 'matematik', name: 'Kümeler, Fonksiyonlar, Polinomlar, 2. Derece Denklemler (3 Soru)'),
-          TopicModel(id: 'tyt_mat_6', courseId: 'matematik', name: 'Permütasyon, Kombinasyon, Olasılık, Veri/İstatistik (2 Soru)'),
-        ];
-      }
-      if (courseId == 'geometri') {
-        return const [
-          TopicModel(id: 'tyt_geo_1', courseId: 'geometri', name: 'Üçgenler, Çokgenler, Dörtgenler (5-6 Soru)'),
-          TopicModel(id: 'tyt_geo_2', courseId: 'geometri', name: 'Çember, Daire ve Katı Cisimler (4-5 Soru)'),
-        ];
-      }
-      if (courseId == 'fizik') {
-        return const [
-          TopicModel(id: 'tyt_fiz_1', courseId: 'fizik', name: 'Fizik Bilimi, Madde, Hareket, Kuvvet, Enerji, Isı-Sıcaklık (4 Soru)'),
-          TopicModel(id: 'tyt_fiz_2', courseId: 'fizik', name: 'Elektrik, Manyetizma, Basınç, Kaldırma, Dalgalar, Optik (3 Soru)'),
-        ];
-      }
-      if (courseId == 'kimya') {
-        return const [
-          TopicModel(id: 'tyt_kim_1', courseId: 'kimya', name: 'Kimya Bilimi, Atom, Periyodik Sistem, Etkileşimler (4 Soru)'),
-          TopicModel(id: 'tyt_kim_2', courseId: 'kimya', name: 'Maddenin Halleri, Karışımlar, Asit-Baz-Tuz (3 Soru)'),
-        ];
-      }
-      if (courseId == 'biyoloji') {
-        return const [
-          TopicModel(id: 'tyt_biy_1', courseId: 'biyoloji', name: 'Yaşam Bilimi, Hücre, Canlıların Sınıflandırılması (3 Soru)'),
-          TopicModel(id: 'tyt_biy_2', courseId: 'biyoloji', name: 'Hücre Bölünmeleri, Kalıtım, Ekosistem Ekolojisi (3 Soru)'),
-        ];
-      }
-      if (courseId == 'tarih' || courseId == 'cografya' || courseId == 'felsefe' || courseId == 'din_kulturu') {
-        return [
-          TopicModel(id: 'tyt_${courseId}_1', courseId: courseId!, name: '$courseId Temel Kavramlar ve Yorum Soruları (5 Soru)'),
-        ];
-      }
+      if (courseId == 'turkce') return tytTurkceTopics;
+      if (courseId == 'matematik') return tytMatematikTopics;
+      if (courseId == 'geometri') return tytGeometriTopics;
+      if (courseId == 'fizik') return tytFizikTopics;
+      if (courseId == 'kimya') return tytKimyaTopics;
+      if (courseId == 'biyoloji') return tytBiyolojiTopics;
+      if (courseId == 'tarih') return tytTarihTopics;
+      if (courseId == 'cografya') return tytCografyaTopics;
+      if (courseId == 'felsefe' || courseId == 'din_kulturu') return tytFelsefeDinTopics;
     }
 
     // 5. YKS - AYT MÜFREDATI (160 Soru Kitapçık / 80 Soru Alan)
     if (examName.contains('AYT')) {
-      if (courseId == 'matematik') {
-        return const [
-          TopicModel(id: 'ayt_mat_1', courseId: 'matematik', name: 'Polinomlar, 2. Derece Denklemler, Parabol (5 Soru)'),
-          TopicModel(id: 'ayt_mat_2', courseId: 'matematik', name: 'Fonksiyonlar, Eşitsizlikler, Logaritma, Diziler (6 Soru)'),
-          TopicModel(id: 'ayt_mat_3', courseId: 'matematik', name: 'Trigonometri (4 Soru - Banko)'),
-          TopicModel(id: 'ayt_mat_4', courseId: 'matematik', name: 'Limit ve Süreklilik (2 Soru)'),
-          TopicModel(id: 'ayt_mat_5', courseId: 'matematik', name: 'Türev ve Uygulamaları (4 Soru - Belirleyici)'),
-          TopicModel(id: 'ayt_mat_6', courseId: 'matematik', name: 'İntegral ve Alan Hesabı (4 Soru - Belirleyici)'),
-          TopicModel(id: 'ayt_mat_7', courseId: 'matematik', name: 'Temel Kavramlar, Kümeler, P-K-O, Binom (5 Soru)'),
-        ];
-      }
-      if (courseId == 'geometri') {
-        return const [
-          TopicModel(id: 'ayt_geo_1', courseId: 'geometri', name: 'Üçgenler, Dörtgenler, Çember-Daire (6 Soru)'),
-          TopicModel(id: 'ayt_geo_2', courseId: 'geometri', name: 'Analitik Geometri ve Katı Cisimler (4 Soru)'),
-        ];
-      }
-      if (courseId == 'fizik') {
-        return const [
-          TopicModel(id: 'ayt_fiz_1', courseId: 'fizik', name: 'Kuvvet-Hareket, Elektrik-Manyetizma, Basit Harmonik, Modern Fizik (14 Soru)'),
-        ];
-      }
-      if (courseId == 'kimya') {
-        return const [
-          TopicModel(id: 'ayt_kim_1', courseId: 'kimya', name: 'Modern Atom, Gazlar, Çözeltiler, Denge, Organik Kimya (13 Soru)'),
-        ];
-      }
-      if (courseId == 'biyoloji') {
-        return const [
-          TopicModel(id: 'ayt_biy_1', courseId: 'biyoloji', name: 'Sistemler, Genden Proteine, Enerji Dönüşümleri, Bitki (13 Soru)'),
-        ];
-      }
-      if (courseId == 'edebiyat') {
-        return const [
-          TopicModel(id: 'ayt_edb_1', courseId: 'edebiyat', name: 'Divan, Tanzimat, Milli ve Cumhuriyet Dönemi Edebiyatı (24 Soru)'),
-        ];
-      }
+      if (courseId == 'matematik') return aytMatematikTopics;
+      if (courseId == 'geometri') return aytGeometriTopics;
+      if (courseId == 'fizik') return aytFizikTopics;
+      if (courseId == 'kimya') return aytKimyaTopics;
+      if (courseId == 'biyoloji') return aytBiyolojiTopics;
+      if (courseId == 'edebiyat' || courseId == 'turkce') return aytEdebiyatTopics;
+      if (courseId == 'tarih') return tytTarihTopics;
+      if (courseId == 'cografya') return tytCografyaTopics;
+      if (courseId == 'felsefe' || courseId == 'din_kulturu') return tytFelsefeDinTopics;
     }
 
     // 6. YDS - YÖKDİL - YDT (Yabancı Dil Sınavları: 80 Soru)
@@ -1175,6 +1263,116 @@ class PredefinedData {
       return list.isNotEmpty ? list : [TopicModel(id: '${courseId}_genel', courseId: courseId, name: 'Genel Konu Tekrarı ve Soru Çözümü')];
     }
     return all;
+  }
+
+  /// Ödev verme ekranı için seçilen derse ve hedef sınava göre müfredat konularını sıralı liste olarak döndürür.
+  static List<TopicModel> getAssignmentTopics({
+    required String courseName,
+    String? targetExam,
+  }) {
+    final c = courseName.trim().toLowerCase();
+    final e = (targetExam ?? '').toLowerCase();
+
+    // 1. Matematik
+    if (c.contains('matematik') || c == 'mat') {
+      if (e.contains('lgs')) return getTopicsForExam('LGS', courseId: 'matematik');
+      if (e.contains('kpss')) return getTopicsForExam('KPSS', courseId: 'matematik');
+      if (e.contains('dgs') || e.contains('ales')) return getTopicsForExam('DGS', courseId: 'matematik');
+      if (e.contains('ayt') && !e.contains('tyt')) return aytMatematikTopics;
+      if (e.contains('tyt') && !e.contains('ayt')) return tytMatematikTopics;
+      return [...tytMatematikTopics, ...aytMatematikTopics];
+    }
+
+    // 2. Geometri
+    if (c.contains('geometri') || c == 'geo') {
+      if (e.contains('kpss')) return getTopicsForExam('KPSS', courseId: 'geometri');
+      if (e.contains('dgs') || e.contains('ales')) return getTopicsForExam('DGS', courseId: 'geometri');
+      if (e.contains('ayt') && !e.contains('tyt')) return aytGeometriTopics;
+      if (e.contains('tyt') && !e.contains('ayt')) return tytGeometriTopics;
+      return [...tytGeometriTopics, ...aytGeometriTopics];
+    }
+
+    // 3. Türkçe
+    if (c.contains('türkçe') || c.contains('turkce') || c == 'tur') {
+      if (e.contains('lgs')) return getTopicsForExam('LGS', courseId: 'turkce');
+      if (e.contains('kpss')) return getTopicsForExam('KPSS', courseId: 'turkce');
+      if (e.contains('dgs') || e.contains('ales')) return getTopicsForExam('DGS', courseId: 'turkce');
+      return tytTurkceTopics;
+    }
+
+    // 4. Türk Dili ve Edebiyatı
+    if (c.contains('edebiyat') || c.contains('edb')) {
+      return aytEdebiyatTopics;
+    }
+
+    // 5. Fizik
+    if (c.contains('fizik') || c == 'fiz') {
+      if (e.contains('ayt') && !e.contains('tyt')) return aytFizikTopics;
+      if (e.contains('tyt') && !e.contains('ayt')) return tytFizikTopics;
+      return [...tytFizikTopics, ...aytFizikTopics];
+    }
+
+    // 6. Kimya
+    if (c.contains('kimya') || c == 'kim') {
+      if (e.contains('ayt') && !e.contains('tyt')) return aytKimyaTopics;
+      if (e.contains('tyt') && !e.contains('ayt')) return tytKimyaTopics;
+      return [...tytKimyaTopics, ...aytKimyaTopics];
+    }
+
+    // 7. Biyoloji
+    if (c.contains('biyoloji') || c.contains('biyo') || c == 'biy') {
+      if (e.contains('ayt') && !e.contains('tyt')) return aytBiyolojiTopics;
+      if (e.contains('tyt') && !e.contains('ayt')) return tytBiyolojiTopics;
+      return [...tytBiyolojiTopics, ...aytBiyolojiTopics];
+    }
+
+    // 8. Tarih
+    if (c.contains('tarih') || c == 'tar') {
+      if (e.contains('lgs') || c.contains('inkılap') || c.contains('inkilap')) {
+        return getTopicsForExam('LGS', courseId: 'inkilap');
+      }
+      if (e.contains('kpss')) return getTopicsForExam('KPSS', courseId: 'tarih');
+      return tytTarihTopics;
+    }
+
+    // 9. Coğrafya
+    if (c.contains('coğrafya') || c.contains('cografya') || c == 'cog') {
+      if (e.contains('kpss')) return getTopicsForExam('KPSS', courseId: 'cografya');
+      return tytCografyaTopics;
+    }
+
+    // 10. Felsefe & Din Kültürü
+    if (c.contains('felsefe') || c.contains('din')) {
+      if (e.contains('lgs')) return getTopicsForExam('LGS', courseId: 'din_kulturu');
+      return tytFelsefeDinTopics;
+    }
+
+    // 11. Fen Bilimleri (LGS)
+    if (c.contains('fen')) {
+      return getTopicsForExam('LGS', courseId: 'fen_bilimleri');
+    }
+
+    // 12. İngilizce
+    if (c.contains('ingilizce') || c.contains('dil') || c == 'ing') {
+      return getTopicsForExam('YDS', courseId: 'ingilizce');
+    }
+
+    // 13. Vatandaşlık
+    if (c.contains('vatandaşlık') || c.contains('vatandaslik') || c == 'vat') {
+      return getTopicsForExam('KPSS', courseId: 'vatandaslik');
+    }
+
+    // 14. Eşleşmeyen veya genel dersler
+    final matched = getDefaultTopics().where((t) => t.courseId == c).toList();
+    if (matched.isNotEmpty) return matched;
+
+    return const [
+      TopicModel(id: 'genel_1', courseId: 'genel', name: 'Konu Özeti ve Not Çıkarma'),
+      TopicModel(id: 'genel_2', courseId: 'genel', name: 'Temel Seviye Soru Çözümü (1. Aşama)'),
+      TopicModel(id: 'genel_3', courseId: 'genel', name: 'Orta ve İleri Düzey Yeni Nesil Sorular'),
+      TopicModel(id: 'genel_4', courseId: 'genel', name: 'Ünite Sonu Tarama ve Deneme Testi'),
+      TopicModel(id: 'genel_5', courseId: 'genel', name: 'Yanlış ve Boş Soru Analizi & Video Çözümleri'),
+    ];
   }
 
   /// Sınavdaki dersin ortalama soru ağırlığını (önem derecesini) döndürür

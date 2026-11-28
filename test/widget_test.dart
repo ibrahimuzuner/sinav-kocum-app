@@ -654,4 +654,51 @@ void main() {
     expect(mock.courseScores.first.netScore, 19.75);
     expect(mock.notes?.contains('79622'), true);
   });
+
+  test('PredefinedData getAssignmentTopics returns complete curriculum topics matching teacher requirements', () {
+    // 1. Matematik: TYT 24 konu, AYT 13 konu (Toplam 37 konu)
+    final matTopics = PredefinedData.getAssignmentTopics(courseName: 'Matematik', targetExam: 'YKS (Sayısal)');
+    expect(matTopics.length, 37);
+    expect(matTopics.any((t) => t.name == 'EBOB - EKOK'), true);
+    expect(matTopics.any((t) => t.name == 'Sayı ve Kesir Problemleri'), true);
+    expect(matTopics.any((t) => t.name == 'Trigonometri'), true);
+    expect(matTopics.any((t) => t.name == 'Türev'), true);
+    expect(matTopics.any((t) => t.name == 'İntegral'), true);
+
+    // 2. Fizik: TYT 10 konu, AYT 7 konu
+    final fizTopics = PredefinedData.getAssignmentTopics(courseName: 'Fizik', targetExam: 'YKS');
+    expect(fizTopics.length, 17);
+    expect(fizTopics.any((t) => t.name == 'Fizik Bilimine Giriş'), true);
+    expect(fizTopics.any((t) => t.name == 'Optik'), true);
+    expect(fizTopics.any((t) => t.name.contains('Çembersel Hareket')), true);
+
+    // 3. Biyoloji: TYT 7 konu, AYT 15 konu
+    final bioTopics = PredefinedData.getAssignmentTopics(courseName: 'Biyoloji', targetExam: 'YKS');
+    expect(bioTopics.length, 22);
+    expect(bioTopics.any((t) => t.name.contains('Hücre ve Organelleri')), true);
+    expect(bioTopics.any((t) => t.name.contains('Sinir Sistemi')), true);
+    expect(bioTopics.any((t) => t.name.contains('Bitki Biyolojisi')), true);
+
+    // 4. Geometri: TYT 8 konu, AYT 4 konu
+    final geoTopics = PredefinedData.getAssignmentTopics(courseName: 'Geometri', targetExam: 'YKS');
+    expect(geoTopics.length, 12);
+    expect(geoTopics.any((t) => t.name.contains('Özel Dörtgenler')), true);
+    expect(geoTopics.any((t) => t.name.contains('Dönüşüm Geometrisi')), true);
+
+    // 5. Türkçe & Edebiyat
+    final turkceTopics = PredefinedData.getAssignmentTopics(courseName: 'Türkçe', targetExam: 'YKS');
+    expect(turkceTopics.length, 12);
+    expect(turkceTopics.any((t) => t.name == 'Sözcükte Anlam'), true);
+    expect(turkceTopics.any((t) => t.name == 'Cümlenin Ögeleri'), true);
+
+    final edbTopics = PredefinedData.getAssignmentTopics(courseName: 'Türk Dili ve Edebiyatı', targetExam: 'YKS (Sözel)');
+    expect(edbTopics.length, 12);
+    expect(edbTopics.any((t) => t.name.contains('Divan Edebiyatı')), true);
+
+    // 6. Kimya
+    final kimTopics = PredefinedData.getAssignmentTopics(courseName: 'Kimya', targetExam: 'YKS');
+    expect(kimTopics.length, 21); // 9 TYT + 12 AYT
+    expect(kimTopics.any((t) => t.name.contains('Kimya Disiplinleri')), true);
+    expect(kimTopics.any((t) => t.name.contains('Modern Atom Teorisi')), true);
+  });
 }
