@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 import '../../../models/pdf_parsed_exam_model.dart';
 import '../../../models/user_profile_model.dart';
 import '../../../services/firebase_service.dart';
 import '../../../services/pdf_exam_parser_service.dart';
 import '../../../utils/formatters.dart';
+import '../../../utils/pdf_file_picker_helper.dart';
 
 class PdfExamImportDialog extends StatefulWidget {
   final List<UserProfileModel> registeredStudents;
@@ -45,21 +45,16 @@ class _PdfExamImportDialogState extends State<PdfExamImportDialog> {
     setState(() => _isPicking = true);
 
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-        withData: true,
-      );
+      final picked = await PdfFilePickerHelper.pickPdf();
 
-      if (result == null || result.files.isEmpty) {
+      if (picked == null) {
         setState(() => _isPicking = false);
         return;
       }
 
-      final file = result.files.first;
-      final Uint8List? bytes = file.bytes;
+      final Uint8List bytes = picked.bytes;
 
-      if (bytes == null || bytes.isEmpty) {
+      if (bytes.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Dosya okunamadı veya boş.'), backgroundColor: Colors.redAccent),
@@ -72,7 +67,7 @@ class _PdfExamImportDialogState extends State<PdfExamImportDialog> {
       setState(() {
         _isPicking = false;
         _isParsing = true;
-        _fileName = file.name;
+        _fileName = picked.name;
       });
 
       final parsedList = await PdfExamParserService.parseExamPdf(
