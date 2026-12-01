@@ -888,28 +888,39 @@ class StudyProvider with ChangeNotifier {
 
   /// Buluttaki haftalık çalışma programını yerel listeyle birleştirir ve kaydeder
   Future<void> syncCloudScheduleItems(List<ScheduleItemModel> cloudItems) async {
-    if (cloudItems.isEmpty) return;
     bool changed = false;
-    if (_scheduleItems.isEmpty) {
-      _scheduleItems.addAll(cloudItems);
+    final cloudIds = cloudItems.map((e) => e.id).toSet();
+
+    // Öğretmen tarafından eklenip sonradan buluttan silinen maddeleri yerelden de kaldır
+    final beforeLen = _scheduleItems.length;
+    _scheduleItems.removeWhere((item) => item.id.startsWith('teacher_') && !cloudIds.contains(item.id));
+    if (_scheduleItems.length != beforeLen) {
       changed = true;
-    } else {
-      final Map<String, int> existingMap = {
-        for (int i = 0; i < _scheduleItems.length; i++) _scheduleItems[i].id: i
-      };
-      for (final ci in cloudItems) {
-        if (existingMap.containsKey(ci.id)) {
-          final idx = existingMap[ci.id]!;
-          if (ci.isCompleted && !_scheduleItems[idx].isCompleted) {
-            _scheduleItems[idx] = ci;
+    }
+
+    if (cloudItems.isNotEmpty) {
+      if (_scheduleItems.isEmpty) {
+        _scheduleItems.addAll(cloudItems);
+        changed = true;
+      } else {
+        final Map<String, int> existingMap = {
+          for (int i = 0; i < _scheduleItems.length; i++) _scheduleItems[i].id: i
+        };
+        for (final ci in cloudItems) {
+          if (existingMap.containsKey(ci.id)) {
+            final idx = existingMap[ci.id]!;
+            if (ci.isCompleted && !_scheduleItems[idx].isCompleted) {
+              _scheduleItems[idx] = ci;
+              changed = true;
+            }
+          } else {
+            _scheduleItems.add(ci);
             changed = true;
           }
-        } else {
-          _scheduleItems.add(ci);
-          changed = true;
         }
       }
     }
+
     if (changed) {
       await _storage.saveScheduleItems(_scheduleItems);
       notifyListeners();

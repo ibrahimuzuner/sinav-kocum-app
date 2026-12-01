@@ -857,11 +857,53 @@ class AppFirebaseService {
     return _patchUserFields(studentId, {'studySessionsJson': jsonStr});
   }
 
+  /// Öğrencinin haftalık çalışma programını buluttan okur
+  Future<List<ScheduleItemModel>> fetchStudentScheduleItems(String studentId) async {
+    final cloud = await fetchCloudUserData(studentId);
+    if (cloud != null) {
+      final raw = cloud['scheduleItemsJson'] as String?;
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) {
+            return decoded
+                .whereType<Map<String, dynamic>>()
+                .map((e) => ScheduleItemModel.fromJson(e))
+                .toList();
+          }
+        } catch (_) {}
+      }
+    }
+    return [];
+  }
+
   /// Öğrencinin haftalık çalışma programını buluta senkronize eder
   Future<bool> syncStudentScheduleItems(String studentId, List<ScheduleItemModel> items) async {
     final payload = items.map((e) => e.toJson()).toList();
     final jsonStr = jsonEncode(payload);
     return _patchUserFields(studentId, {'scheduleItemsJson': jsonStr});
+  }
+
+  /// Öğretmen tarafından öğrencinin haftalık ders programına yeni bir madde ekler
+  Future<List<ScheduleItemModel>?> addStudentScheduleItem({
+    required String studentId,
+    required ScheduleItemModel item,
+  }) async {
+    final current = await fetchStudentScheduleItems(studentId);
+    final updated = [...current, item];
+    final ok = await syncStudentScheduleItems(studentId, updated);
+    return ok ? updated : null;
+  }
+
+  /// Öğretmen tarafından öğrencinin haftalık ders programından bir maddeyi siler
+  Future<List<ScheduleItemModel>?> deleteStudentScheduleItem({
+    required String studentId,
+    required String itemId,
+  }) async {
+    final current = await fetchStudentScheduleItems(studentId);
+    final updated = current.where((i) => i.id != itemId).toList();
+    final ok = await syncStudentScheduleItems(studentId, updated);
+    return ok ? updated : null;
   }
 
   // --- MESAJLAŞMA SİSTEMİ ---

@@ -6,6 +6,7 @@ import 'package:exam_tracker/models/assignment_model.dart';
 import 'package:exam_tracker/models/coach_message_model.dart';
 import 'package:exam_tracker/models/question_log_model.dart';
 import 'package:exam_tracker/models/mock_exam_model.dart';
+import 'package:exam_tracker/models/schedule_item_model.dart';
 import 'package:exam_tracker/models/student_study_stats_model.dart';
 import 'package:exam_tracker/models/user_profile_model.dart';
 import 'package:exam_tracker/services/predefined_data.dart';
@@ -719,5 +720,40 @@ void main() {
       expect(duru.courseScores.firstWhere((c) => c.courseId == 'cografya').netScore, 0.0);
       expect(duru.courseScores.firstWhere((c) => c.courseId == 'geometri').netScore, 0.75);
     }
+  });
+
+  test('Teacher ScheduleItemModel serializes and deserializes in UserProfileModel', () {
+    final item = ScheduleItemModel(
+      id: 'teacher_sched_1',
+      dayOfWeek: 2,
+      courseId: 'matematik',
+      courseName: 'Matematik',
+      topicName: 'Üslü Sayılar',
+      targetMinutes: 60,
+      targetQuestions: 40,
+      activityType: 'hybrid',
+      lectureMinutes: 30,
+      practiceMinutes: 30,
+    );
+
+    final jsonStr = jsonEncode([item.toJson()]);
+    final profile = UserProfileModel(
+      id: 'stu_1',
+      firstName: 'Ali',
+      lastName: 'Yılmaz',
+      email: 'ali@example.com',
+      birthDate: DateTime(2008, 5, 10),
+      createdAt: DateTime(2026, 1, 1),
+      targetExam: 'YKS (Sayısal)',
+      targetDepartment: 'Bilgisayar Mühendisliği',
+      targetScore: 450,
+      scheduleItemsJson: jsonStr,
+    );
+
+    expect(profile.scheduleItems.length, 1);
+    expect(profile.scheduleItems.first.id, 'teacher_sched_1');
+    expect(profile.scheduleItems.first.courseName, 'Matematik');
+    expect(profile.scheduleItems.first.topicName, 'Üslü Sayılar');
+    expect(profile.scheduleItems.first.dayOfWeek, 2);
   });
 }

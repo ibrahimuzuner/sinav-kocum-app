@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 import '../../../models/assignment_model.dart';
 import '../../../models/coach_message_model.dart';
 import '../../../models/mock_exam_model.dart';
+import '../../../models/schedule_item_model.dart';
 import '../../../models/user_profile_model.dart';
 import '../../../providers/user_provider.dart';
 import '../../../services/firebase_service.dart';
@@ -56,6 +58,18 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
   bool _isSendingMessage = false;
   bool _isUnlinking = false;
 
+  // Ders programı sekmesi
+  List<ScheduleItemModel> _scheduleItems = [];
+  bool _isLoadingSchedule = false;
+  bool _showAddScheduleForm = false;
+  bool _isSavingSchedule = false;
+  int _selectedScheduleDay = 1; // 1 = Pazartesi ... 7 = Pazar
+  final TextEditingController _schedCourseController = TextEditingController(text: 'Matematik');
+  final TextEditingController _schedTopicController = TextEditingController();
+  final TextEditingController _schedMinutesController = TextEditingController(text: '60');
+  final TextEditingController _schedQuestionsController = TextEditingController(text: '30');
+  String _schedActivityType = 'hybrid';
+
   static const List<String> _quickCourses = [
     'Matematik',
     'Geometri',
@@ -75,16 +89,18 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 4,
+      length: 5,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 3),
+      initialIndex: widget.initialTab.clamp(0, 4),
     );
     _assignments = List<AssignmentModel>.from(widget.student.assignments);
     _messages = List<CoachMessageModel>.from(widget.student.messages);
     _mockExams = List<MockExamModel>.from(widget.student.mockExams);
+    _scheduleItems = List<ScheduleItemModel>.from(widget.student.scheduleItems);
     _coachNoteController = TextEditingController(text: widget.student.coachNote ?? '');
 
     _loadMockExams();
+    _loadScheduleItems();
 
     if (widget.initialTab == 3) {
       _markRead();
@@ -188,7 +204,138 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
     _descController.dispose();
     _targetQuestionsController.dispose();
     _targetMinutesController.dispose();
+    _schedCourseController.dispose();
+    _schedTopicController.dispose();
+    _schedMinutesController.dispose();
+    _schedQuestionsController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadScheduleItems() async {
+    setState(() => _isLoadingSchedule = true);
+    try {
+      final items = await _firebaseService.fetchStudentScheduleItems(widget.student.id);
+      if (mounted) {
+        setState(() {
+          _scheduleItems = items;
+          _isLoadingSchedule = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingSchedule = false);
+    }
+  }
+
+  String _resolveCourseId(String courseName) {
+    final lower = courseName.trim().toLowerCase();
+    if (lower.contains('matematik')) return 'matematik';
+    if (lower.contains('geometri')) return 'geometri';
+    if (lower.contains('edebiyat')) return 'edebiyat';
+    if (lower.contains('türkçe')) return 'turkce';
+    if (lower.contains('fizik')) return 'fizik';
+    if (lower.contains('kimya')) return 'kimya';
+    if (lower.contains('biyoloji')) return 'biyoloji';
+    if (lower.contains('tarih')) return 'tarih';
+    if (lower.contains('coğrafya')) return 'cografya';
+    if (lower.contains('felsefe') || lower.contains('din')) return 'felsefe';
+    if (lower.contains('ingilizce')) return 'ingilizce';
+    return lower
+        .replaceAll('ç', 'c')
+        .replaceAll('ğ', 'g')
+        .replaceAll('ı', 'i')
+        .replaceAll('ö', 'o')
+        .replaceAll('ş', 's')
+        .replaceAll('ü', 'u')
+        .replaceAll(RegExp(r'[^a-z0-9]'), '_');
+  }
+
+  Future<void> _submitScheduleItem() async {
+    final courseName = _schedCourseController.text.trim().isEmpty
+        ? 'Matematik'
+        : _schedCourseController.text.trim();
+    final topicName = _schedTopicController.text.trim();
+    if (topicName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lütfen listeden bir konu seçin veya konu adı yazın.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final minutes = int.tryParse(_schedMinutesController.text.trim()) ?? 60;
+    final questions = int.tryParse(_schedQuestionsController.text.trim()) ?? 30;
+    final lectureMin = _schedActivityType == 'practice'
+        ? 0
+        : (_schedActivityType == 'video' || _schedActivityType == 'review'
+            ? minutes
+            : (minutes ~/ 2));
+    final practiceMin = minutes - lectureMin;
+
+    setState(() => _isSavingSchedule = true);
+
+    final newItem = ScheduleItemModel(
+      id: 'teacher_${const Uuid().v4()}',
+      dayOfWeek: _selectedScheduleDay,
+      courseId: _resolveCourseId(courseName),
+      courseName: courseName,
+      topicName: topicName,
+      targetMinutes: minutes,
+      targetQuestions: _schedActivityType == 'video' ? 0 : questions,
+      activityType: _schedActivityType,
+      lectureMinutes: lectureMin,
+      practiceMinutes: practiceMin,
+    );
+
+    final updated = await _firebaseService.addStudentScheduleItem(
+      studentId: widget.student.id,
+      item: newItem,
+    );
+
+    if (mounted) {
+      setState(() => _isSavingSchedule = false);
+      if (updated != null) {
+        setState(() {
+          _scheduleItems = updated;
+          _schedTopicController.clear();
+          _showAddScheduleForm = false;
+        });
+        widget.onUpdated?.call();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ders programına eklendi ✓'),
+            backgroundColor: Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ders programına eklenirken bir hata oluştu.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteScheduleItem(String itemId) async {
+    final updated = await _firebaseService.deleteStudentScheduleItem(
+      studentId: widget.student.id,
+      itemId: itemId,
+    );
+    if (updated != null && mounted) {
+      setState(() => _scheduleItems = updated);
+      widget.onUpdated?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ders programı maddesi silindi.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _saveCoachNote() async {
@@ -540,6 +687,10 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                 text: unreadCount > 0 ? 'Mesajlar ($unreadCount)' : 'Mesajlar',
               ),
+              Tab(
+                icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                text: _scheduleItems.isNotEmpty ? 'Program (${_scheduleItems.length})' : 'Program',
+              ),
             ],
           ),
 
@@ -551,6 +702,7 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
                 _buildMockExamsTab(isDark),
                 _buildAssignmentsTab(isDark),
                 _buildMessagesTab(isDark),
+                _buildScheduleTab(isDark),
               ],
             ),
           ),
@@ -1546,6 +1698,335 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  String _dayName(int dayOfWeek) {
+    const names = {
+      1: 'Pazartesi',
+      2: 'Salı',
+      3: 'Çarşamba',
+      4: 'Perşembe',
+      5: 'Cuma',
+      6: 'Cumartesi',
+      7: 'Pazar',
+    };
+    return names[dayOfWeek] ?? 'Pazartesi';
+  }
+
+  String _activityLabel(String type) {
+    switch (type) {
+      case 'practice':
+        return 'Soru Çözümü';
+      case 'video':
+        return 'Video İzleme';
+      case 'review':
+        return 'Konu Tekrarı';
+      case 'lecture':
+        return 'Konu Anlatımı';
+      default:
+        return 'Video + Soru';
+    }
+  }
+
+  Widget _buildScheduleTab(bool isDark) {
+    final Map<int, List<ScheduleItemModel>> grouped = {};
+    for (final item in _scheduleItems) {
+      grouped.putIfAbsent(item.dayOfWeek, () => []).add(item);
+    }
+    final sortedDays = grouped.keys.toList()..sort();
+
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        ElevatedButton.icon(
+          onPressed: () => setState(() => _showAddScheduleForm = !_showAddScheduleForm),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _showAddScheduleForm ? Colors.grey : const Color(0xFF4F46E5),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: Icon(_showAddScheduleForm ? Icons.close_rounded : Icons.calendar_today_rounded),
+          label: Text(_showAddScheduleForm ? 'Formu Kapat' : 'Ders Programına Konu Ekle'),
+        ),
+        if (_showAddScheduleForm) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Gün Seçin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: List.generate(7, (idx) {
+                    final day = idx + 1;
+                    return ChoiceChip(
+                      label: Text(_dayName(day), style: const TextStyle(fontSize: 11)),
+                      selected: _selectedScheduleDay == day,
+                      onSelected: (_) => setState(() => _selectedScheduleDay = day),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 12),
+                const Text('Ders Seç veya Yaz', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _quickCourses.map((c) {
+                    final selected = _schedCourseController.text == c;
+                    return ChoiceChip(
+                      label: Text(c, style: const TextStyle(fontSize: 11)),
+                      selected: selected,
+                      onSelected: (_) => setState(() => _schedCourseController.text = c),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _schedCourseController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Ders Adı',
+                    prefixIcon: Icon(Icons.book_outlined),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                AssignmentTopicPicker(
+                  courseName: _schedCourseController.text.trim().isEmpty
+                      ? 'Matematik'
+                      : _schedCourseController.text.trim(),
+                  targetExam: widget.student.targetExam,
+                  selectedTopic: _schedTopicController.text.trim(),
+                  onTopicSelected: (topicName) {
+                    setState(() {
+                      _schedTopicController.text = topicName;
+                    });
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _schedTopicController,
+                  decoration: const InputDecoration(
+                    labelText: 'Konu Adı *',
+                    hintText: 'Listeden seçin veya elle yazın...',
+                    prefixIcon: Icon(Icons.topic_outlined),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Çalışma Türü', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in const {
+                      'hybrid': 'Video + Soru',
+                      'practice': 'Soru Çözümü',
+                      'video': 'Video İzleme',
+                      'review': 'Konu Tekrarı',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(entry.value, style: const TextStyle(fontSize: 11)),
+                        selected: _schedActivityType == entry.key,
+                        onSelected: (_) => setState(() => _schedActivityType = entry.key),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _schedMinutesController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Hedef Süre (dk)',
+                          prefixIcon: Icon(Icons.timer_outlined),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _schedQuestionsController,
+                        keyboardType: TextInputType.number,
+                        enabled: _schedActivityType != 'video',
+                        decoration: const InputDecoration(
+                          labelText: 'Hedef Soru',
+                          prefixIcon: Icon(Icons.quiz_outlined),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _isSavingSchedule ? null : _submitScheduleItem,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: _isSavingSchedule
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.check_rounded),
+                    label: const Text('Programa Kaydet'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (_isLoadingSchedule)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: CircularProgressIndicator(),
+            ),
+          )
+        else if (_scheduleItems.isEmpty)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Text(
+                'Bu öğrencinin ders programında henüz kayıtlı ders yok.\nYukarıdan ders ve konu seçerek ekleyebilirsiniz.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                ),
+              ),
+            ),
+          )
+        else
+          ...sortedDays.map((day) {
+            final dayItems = grouped[day]!;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.today_rounded, size: 16, color: Color(0xFF4F46E5)),
+                      const SizedBox(width: 6),
+                      Text(
+                        _dayName(day),
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '(${dayItems.length} ders)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ...dayItems.map((item) {
+                  final statusColor = item.isCompleted ? const Color(0xFF10B981) : const Color(0xFF4F46E5);
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      item.courseName,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF4F46E5),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: statusColor.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      item.isCompleted ? 'Tamamlandı ✓' : _activityLabel(item.activityType),
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: statusColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                item.topicName,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  decoration: item.isCompleted ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${item.targetMinutes} dk${item.targetQuestions > 0 ? ' • ${item.targetQuestions} soru' : ''}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Programdan Kaldır',
+                          onPressed: () => _deleteScheduleItem(item.id),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 19, color: Colors.redAccent),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            );
+          }),
       ],
     );
   }
