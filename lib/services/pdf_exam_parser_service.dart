@@ -145,17 +145,17 @@ class PdfExamParserService {
       // 1. Sınav Adını Bul
       String examTitle = 'Genel Deneme';
       for (final l in lines.take(10)) {
-        if (l.contains('SARMAL') || l.contains('TYT') || l.contains('AYT') || l.contains('LGS') || l.contains('TG') || l.contains('DENEME') || l.contains('ÖZDEBİR')) {
+        if (l.contains('SARMAL') || l.contains('4K') || l.contains('TYT') || l.contains('AYT') || l.contains('LGS') || l.contains('TG') || l.contains('DENEME') || l.contains('ÖZDEBİR')) {
           if (!l.startsWith('OKUL') && !l.startsWith('SINIFI') && !l.contains('NET LİSTESİ')) {
-            examTitle = l.replaceAll('0', 'İ').replaceAll('1', 'I').replaceAll('%', '').trim();
+            examTitle = l.replaceAll('0', 'İ').replaceAll('%', '').trim();
             break;
           }
         }
       }
 
-      // 2. Puanı Bul (örn: 228,486 veya 231.051)
+      // 2. Puanı Bul (örn: 228,486 veya 255,273)
       double score = 0.0;
-      for (final l in lines.take(12)) {
+      for (final l in lines.take(40)) {
         if (RegExp(r'^\d{2,3}[,\.]\d{2,4}$').hasMatch(l)) {
           final val = parseTurkishDouble(l);
           if (val >= 100.0 && val <= 560.0) {
@@ -168,7 +168,7 @@ class PdfExamParserService {
       // Eğer tek satırda bulunamadıysa metin içi genel regex tara
       if (score == 0.0) {
         final scoreReg = RegExp(r'\b(\d{2,3}[,\.]\d{2,4})\b');
-        for (final l in lines.take(12)) {
+        for (final l in lines.take(40)) {
           final match = scoreReg.firstMatch(l);
           if (match != null) {
             final val = parseTurkishDouble(match.group(1)!);
@@ -185,19 +185,65 @@ class PdfExamParserService {
       int totalQ = 0, totalD = 0, totalY = 0, totalB = 0;
       double totalN = 0.0;
       int? rank;
+      int? kurumSira;
 
-      // Yöntem A: Çok satırlı optik karne yapısı (Sınıf satırının altındaki satır)
+      // Yöntem A1: "Öğrenci" etiketinin hemen altındaki satır (4K / K12Net karne formatı)
+      for (int i = 0; i < lines.length && i < 20; i++) {
+        final lower = lines[i].toLowerCase();
+        if (lower == 'öğrenci' && i + 1 < lines.length) {
+          final candidate = _cleanStudentName(lines[i + 1]);
+          if (candidate.length >= 3 &&
+              !candidate.toLowerCase().contains('sınıf') &&
+              !candidate.toLowerCase().contains('sıra') &&
+              candidate.split(' ').length >= 2) {
+            studentName = candidate;
+            break;
+          }
+        }
+      }
+
+      // Yöntem A2: Genel Toplamlar ("Soru" -> "Doğru" -> "Yanlış" -> "Boş" -> "Net" başlıklarından hemen sonra)
+      for (int i = 0; i < lines.length && i < 30; i++) {
+        if (lines[i].toLowerCase() == 'soru' &&
+            i + 4 < lines.length &&
+            lines[i + 4].toLowerCase() == 'net' &&
+            i + 9 < lines.length) {
+          final q = int.tryParse(lines[i + 5]);
+          final d = int.tryParse(lines[i + 6]);
+          final y = int.tryParse(lines[i + 7]);
+          final b = int.tryParse(lines[i + 8]);
+          if (q != null && q >= 20 && d != null && y != null && b != null) {
+            totalQ = q;
+            totalD = d;
+            totalY = y;
+            totalB = b;
+            String netStr = lines[i + 9];
+            if (i + 10 < lines.length && lines[i + 10].startsWith(',')) {
+              netStr = '$netStr${lines[i + 10]}';
+            }
+            totalN = parseTurkishDouble(netStr);
+            break;
+          }
+        }
+      }
+
+      // Yöntem A3: Çok satırlı optik karne yapısı (Bilgi Sarmal: Sınıf satırının altındaki satır)
       for (int i = 0; i < lines.length; i++) {
         final l = lines[i];
 
         if (studentName.isEmpty && (l.contains('12-') || l.contains('11-') || l.contains('10-') || l.contains('9-') || l.contains('Mezun'))) {
           if (i + 1 < lines.length) {
             final candidate = _cleanStudentName(lines[i + 1]);
-            if (!candidate.contains('Soru') && !candidate.contains('Puan') && !candidate.contains('Doğru') && candidate.split(' ').length >= 2) {
+            final candLower = candidate.toLowerCase();
+            if (!candLower.contains('soru') &&
+                !candLower.contains('puan') &&
+                !candLower.contains('doğru') &&
+                !candLower.contains('öğr') &&
+                candidate.split(' ').length >= 2) {
               studentName = candidate;
 
               // Takip eden satırlarda genel toplamlar: 120, 30, 6, 84, 28, ,50
-              if (i + 5 < lines.length) {
+              if (totalQ == 0 && i + 5 < lines.length) {
                 totalQ = int.tryParse(lines[i + 2]) ?? 120;
                 totalD = int.tryParse(lines[i + 3]) ?? 0;
                 totalY = int.tryParse(lines[i + 4]) ?? 0;
@@ -215,11 +261,22 @@ class PdfExamParserService {
           }
         }
 
-        // Sıralama tespiti: "(79622.)"
+        // Sıralama tespiti: "(79622.)" (Bilgi Sarmal)
         if (rank == null) {
           final m = RegExp(r'\((\d+)\.\)').firstMatch(l);
           if (m != null) {
             rank = int.tryParse(m.group(1)!);
+          }
+        }
+
+        // Sıralama tespiti (4K formatı: "Sıralamalar" -> "TYT" -> Puan -> GenelOrt -> Sınıf, Kurum, İlçe, İl, Genel)
+        if (rank == null && l.toLowerCase().contains('ralamalar') && i + 13 < lines.length) {
+          for (int k = i + 1; k < i + 10 && k + 7 < lines.length; k++) {
+            if (lines[k] == 'TYT' || lines[k] == 'AYT' || lines[k] == 'LGS') {
+              kurumSira ??= int.tryParse(lines[k + 4]);
+              rank = int.tryParse(lines[k + 7]);
+              break;
+            }
           }
         }
       }
@@ -308,19 +365,30 @@ class PdfExamParserService {
         }
 
         if (matchedKey != null && !courses.any((c) => c.courseId == matchedKey)) {
-          if (i + 5 < lines.length) {
+          if (i + 4 < lines.length) {
             final q = int.tryParse(lines[i + 1]) ?? 0;
             final d = int.tryParse(lines[i + 2]) ?? 0;
             final y = int.tryParse(lines[i + 3]) ?? 0;
-            final b = int.tryParse(lines[i + 4]) ?? 0;
-
-            String netStr = lines[i + 5];
-            if (i + 6 < lines.length && lines[i + 6].startsWith(',')) {
-              netStr = '$netStr${lines[i + 6]}';
-            }
-            final net = parseTurkishDouble(netStr);
 
             if (q > 0) {
+              int b = 0;
+              double net = 0.0;
+
+              // 4 sütunlu tablo (Soru, Doğru, Yanlış, Net - Örn: 4K) vs 5 sütunlu tablo (Soru, Doğru, Yanlış, Boş, Net - Örn: Bilgi Sarmal)
+              final fourthToken = lines[i + 4];
+              if (fourthToken.contains(',') || fourthToken.contains('.')) {
+                // 4 sütunlu format: 4. sayı doğrudan Net'tir
+                b = (q - (d + y)).clamp(0, q);
+                net = parseTurkishDouble(fourthToken);
+              } else if (i + 5 < lines.length) {
+                b = int.tryParse(fourthToken) ?? (q - (d + y)).clamp(0, q);
+                String netStr = lines[i + 5];
+                if (i + 6 < lines.length && lines[i + 6].startsWith(',')) {
+                  netStr = '$netStr${lines[i + 6]}';
+                }
+                net = parseTurkishDouble(netStr);
+              }
+
               courses.add(MockExamCourseScore(
                 courseId: matchedKey,
                 courseName: courseDisplayNames[matchedKey] ?? matchedKey,
@@ -371,11 +439,10 @@ class PdfExamParserService {
       }
 
       // 5. Sıralama bilgisi (Öğrenci Sıra No satırı varsa)
-      int? kurumSira;
       final rankReg = RegExp(r'Öğrenci Sıra No\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)');
       final rankMatch = rankReg.firstMatch(text);
       if (rankMatch != null) {
-        kurumSira = int.tryParse(rankMatch.group(2)!);
+        kurumSira ??= int.tryParse(rankMatch.group(2)!);
         rank ??= int.tryParse(rankMatch.group(5)!);
       }
 

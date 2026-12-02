@@ -756,4 +756,25 @@ void main() {
     expect(profile.scheduleItems.first.topicName, 'Üslü Sayılar');
     expect(profile.scheduleItems.first.dayOfWeek, 2);
   });
+
+  test('PdfExamParserService parses 4K TYT optical exam pdf accurately with all 11 students', () async {
+    final f = File(r'C:\Users\admin\.gemini\antigravity\brain\9e3a8b8a-0511-4f96-b67f-20a4f17b2584\.user_uploaded\media_1796213829183_1cbe0dce.pdf');
+    if (await f.exists()) {
+      final bytes = await f.readAsBytes();
+      final results = await PdfExamParserService.parseExamPdf(bytes);
+      expect(results.length, 11);
+
+      final nisanur = results.firstWhere((s) => s.rawStudentName.contains('SANUR'));
+      expect(nisanur.score, 255.273);
+      expect(nisanur.totalNet, 37.75);
+      expect(nisanur.totalCorrect, 41);
+      expect(nisanur.totalWrong, 13);
+      expect(nisanur.totalEmpty, 66);
+      expect(nisanur.generalRank, 34485);
+      expect(nisanur.courseScores.length, 10);
+      expect(nisanur.courseScores.firstWhere((c) => c.courseId == 'turkce').netScore, 23.75);
+      expect(nisanur.courseScores.firstWhere((c) => c.courseId == 'matematik').netScore, 6.5);
+      expect(nisanur.courseScores.firstWhere((c) => c.courseId == 'fizik').netScore, 1.0);
+    }
+  });
 }
