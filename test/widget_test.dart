@@ -799,4 +799,13 @@ void main() {
     expect(decoded.schoolName, 'Atatürk Anadolu Lisesi');
     expect(decoded.gradeLevel, '11. Sınıf');
   });
+
+  test('PredefinedData provides complete 2026-2027 LGS curriculum topics for all 6 subjects', () {
+    expect(PredefinedData.getAssignmentTopics(courseName: 'İngilizce', targetExam: 'LGS').length, 10);
+    expect(PredefinedData.getAssignmentTopics(courseName: 'Matematik', targetExam: 'LGS').length, 12);
+    expect(PredefinedData.getAssignmentTopics(courseName: 'T.C. İnkılap Tarihi', targetExam: 'LGS').length, 7);
+    expect(PredefinedData.getAssignmentTopics(courseName: 'Türkçe', targetExam: 'LGS').length, 14);
+    expect(PredefinedData.getAssignmentTopics(courseName: 'Din Kültürü', targetExam: 'LGS').length, 5);
+    expect(PredefinedData.getAssignmentTopics(courseName: 'Fen Bilimleri', targetExam: 'LGS').length, 7);
+  });
 }

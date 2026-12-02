@@ -1050,30 +1050,32 @@ class PredefinedData {
       }
     }
 
-    // 2. LGS (Liselere Geçiş Sistemi) MÜFREDATI
+    // 2. LGS (Liselere Geçiş Sistemi) MÜFREDATI (2026-2027 MEB)
     if (examName.contains('LGS')) {
       if (courseId == 'matematik') {
         return const [
-          TopicModel(id: 'lgs_mat_1', courseId: 'matematik', name: 'Çarpanlar ve Katlar (EBOB-EKOK)'),
+          TopicModel(id: 'lgs_mat_1', courseId: 'matematik', name: 'Çarpanlar ve Katlar'),
           TopicModel(id: 'lgs_mat_2', courseId: 'matematik', name: 'Üslü İfadeler'),
           TopicModel(id: 'lgs_mat_3', courseId: 'matematik', name: 'Kareköklü İfadeler'),
-          TopicModel(id: 'lgs_mat_4', courseId: 'matematik', name: 'Veri Analizi (Grafik Yorumlama)'),
+          TopicModel(id: 'lgs_mat_4', courseId: 'matematik', name: 'Veri Analizi'),
           TopicModel(id: 'lgs_mat_5', courseId: 'matematik', name: 'Basit Olayların Olma Olasılığı'),
           TopicModel(id: 'lgs_mat_6', courseId: 'matematik', name: 'Cebirsel İfadeler ve Özdeşlikler'),
-          TopicModel(id: 'lgs_mat_7', courseId: 'matematik', name: 'Doğrusal Denklemler ve Eğim'),
+          TopicModel(id: 'lgs_mat_7', courseId: 'matematik', name: 'Doğrusal Denklemler'),
           TopicModel(id: 'lgs_mat_8', courseId: 'matematik', name: 'Eşitsizlikler'),
-          TopicModel(id: 'lgs_mat_9', courseId: 'matematik', name: 'Üçgenler (Açı-Kenar, Eşlik ve Benzerlik)'),
-          TopicModel(id: 'lgs_mat_10', courseId: 'matematik', name: 'Dönüşüm Geometrisi ve Geometrik Cisimler'),
+          TopicModel(id: 'lgs_mat_9', courseId: 'matematik', name: 'Üçgenler'),
+          TopicModel(id: 'lgs_mat_10', courseId: 'matematik', name: 'Eşlik ve Benzerlik'),
+          TopicModel(id: 'lgs_mat_11', courseId: 'matematik', name: 'Dönüşüm Geometrisi'),
+          TopicModel(id: 'lgs_mat_12', courseId: 'matematik', name: 'Geometrik Cisimler'),
         ];
       }
 
       if (courseId == 'fen_bilimleri') {
         return const [
           TopicModel(id: 'lgs_fen_1', courseId: 'fen_bilimleri', name: 'Mevsimler ve İklim'),
-          TopicModel(id: 'lgs_fen_2', courseId: 'fen_bilimleri', name: 'DNA ve Genetik Kod (Mutasyon, Modifikasyon)'),
-          TopicModel(id: 'lgs_fen_3', courseId: 'fen_bilimleri', name: 'Basınç (Katı, Sıvı, Gaz)'),
-          TopicModel(id: 'lgs_fen_4', courseId: 'fen_bilimleri', name: 'Madde ve Endüstri (Periyodik Sistem, Asit-Baz)'),
-          TopicModel(id: 'lgs_fen_5', courseId: 'fen_bilimleri', name: 'Basit Makineler (Makaralar, Kaldıraç, Eğik Düzlem)'),
+          TopicModel(id: 'lgs_fen_2', courseId: 'fen_bilimleri', name: 'DNA ve Genetik Kod'),
+          TopicModel(id: 'lgs_fen_3', courseId: 'fen_bilimleri', name: 'Basınç'),
+          TopicModel(id: 'lgs_fen_4', courseId: 'fen_bilimleri', name: 'Madde ve Endüstri'),
+          TopicModel(id: 'lgs_fen_5', courseId: 'fen_bilimleri', name: 'Basit Makineler'),
           TopicModel(id: 'lgs_fen_6', courseId: 'fen_bilimleri', name: 'Enerji Dönüşümleri ve Çevre Bilimi'),
           TopicModel(id: 'lgs_fen_7', courseId: 'fen_bilimleri', name: 'Elektrik Yükleri ve Elektrik Enerjisi'),
         ];
@@ -1081,11 +1083,57 @@ class PredefinedData {
 
       if (courseId == 'inkilap') {
         return const [
-          TopicModel(id: 'lgs_ink_1', courseId: 'inkilap', name: 'Bir Kahraman Doğuyor (Atatürk’ün Hayatı)'),
-          TopicModel(id: 'lgs_ink_2', courseId: 'inkilap', name: 'Milli Uyanış: Bağımsızlık Yolunda Atılan Adımlar'),
-          TopicModel(id: 'lgs_ink_3', courseId: 'inkilap', name: 'Milli Bir Destan: Ya İstiklal Ya Ölüm (Cepheler)'),
-          TopicModel(id: 'lgs_ink_4', courseId: 'inkilap', name: 'Atatürkçülük ve Çağdaşlaşan Türkiye (İnkılaplar)'),
-          TopicModel(id: 'lgs_ink_5', courseId: 'inkilap', name: 'Demokratikleşme Çabaları & Atatürk Dönemi Dış Politika'),
+          TopicModel(id: 'lgs_ink_1', courseId: 'inkilap', name: 'Bir Kahraman Doğuyor'),
+          TopicModel(id: 'lgs_ink_2', courseId: 'inkilap', name: 'Millî Uyanış: Bağımsızlık Yolunda Atılan Adımlar'),
+          TopicModel(id: 'lgs_ink_3', courseId: 'inkilap', name: 'Millî Bir Destan: Ya İstiklal Ya Ölüm'),
+          TopicModel(id: 'lgs_ink_4', courseId: 'inkilap', name: 'Atatürkçülük ve Çağdaşlaşan Türkiye'),
+          TopicModel(id: 'lgs_ink_5', courseId: 'inkilap', name: 'Demokratikleşme Çabaları'),
+          TopicModel(id: 'lgs_ink_6', courseId: 'inkilap', name: 'Atatürk Dönemi Türk Dış Politikası'),
+          TopicModel(id: 'lgs_ink_7', courseId: 'inkilap', name: 'Atatürk\'ün Ölümü ve Sonrası'),
+        ];
+      }
+
+      if (courseId == 'turkce') {
+        return const [
+          TopicModel(id: 'lgs_tur_1', courseId: 'turkce', name: 'Sözcükte Anlam'),
+          TopicModel(id: 'lgs_tur_2', courseId: 'turkce', name: 'Cümlede Anlam'),
+          TopicModel(id: 'lgs_tur_3', courseId: 'turkce', name: 'Paragrafta Anlam'),
+          TopicModel(id: 'lgs_tur_4', courseId: 'turkce', name: 'Metin Türleri'),
+          TopicModel(id: 'lgs_tur_5', courseId: 'turkce', name: 'Söz Sanatları'),
+          TopicModel(id: 'lgs_tur_6', courseId: 'turkce', name: 'Fiilimsiler'),
+          TopicModel(id: 'lgs_tur_7', courseId: 'turkce', name: 'Cümlenin Ögeleri'),
+          TopicModel(id: 'lgs_tur_8', courseId: 'turkce', name: 'Fiilde Çatı'),
+          TopicModel(id: 'lgs_tur_9', courseId: 'turkce', name: 'Cümle Türleri'),
+          TopicModel(id: 'lgs_tur_10', courseId: 'turkce', name: 'Anlatım Bozuklukları'),
+          TopicModel(id: 'lgs_tur_11', courseId: 'turkce', name: 'Yazım Kuralları'),
+          TopicModel(id: 'lgs_tur_12', courseId: 'turkce', name: 'Noktalama İşaretleri'),
+          TopicModel(id: 'lgs_tur_13', courseId: 'turkce', name: 'Görsel ve Grafik Yorumlama'),
+          TopicModel(id: 'lgs_tur_14', courseId: 'turkce', name: 'Sözel Mantık ve Muhakeme'),
+        ];
+      }
+
+      if (courseId == 'din_kulturu') {
+        return const [
+          TopicModel(id: 'lgs_din_1', courseId: 'din_kulturu', name: 'Kader İnancı'),
+          TopicModel(id: 'lgs_din_2', courseId: 'din_kulturu', name: 'Zekât ve Sadaka'),
+          TopicModel(id: 'lgs_din_3', courseId: 'din_kulturu', name: 'Din ve Hayat'),
+          TopicModel(id: 'lgs_din_4', courseId: 'din_kulturu', name: 'Hz. Muhammed\'in Örnekliği'),
+          TopicModel(id: 'lgs_din_5', courseId: 'din_kulturu', name: 'Kur\'an-ı Kerim ve Özellikleri'),
+        ];
+      }
+
+      if (courseId == 'ingilizce') {
+        return const [
+          TopicModel(id: 'lgs_ing_1', courseId: 'ingilizce', name: 'Unit 1 – Friendship'),
+          TopicModel(id: 'lgs_ing_2', courseId: 'ingilizce', name: 'Unit 2 – Teen Life'),
+          TopicModel(id: 'lgs_ing_3', courseId: 'ingilizce', name: 'Unit 3 – In the Kitchen'),
+          TopicModel(id: 'lgs_ing_4', courseId: 'ingilizce', name: 'Unit 4 – On the Phone'),
+          TopicModel(id: 'lgs_ing_5', courseId: 'ingilizce', name: 'Unit 5 – The Internet'),
+          TopicModel(id: 'lgs_ing_6', courseId: 'ingilizce', name: 'Unit 6 – Adventures'),
+          TopicModel(id: 'lgs_ing_7', courseId: 'ingilizce', name: 'Unit 7 – Tourism'),
+          TopicModel(id: 'lgs_ing_8', courseId: 'ingilizce', name: 'Unit 8 – Chores'),
+          TopicModel(id: 'lgs_ing_9', courseId: 'ingilizce', name: 'Unit 9 – Science'),
+          TopicModel(id: 'lgs_ing_10', courseId: 'ingilizce', name: 'Unit 10 – Natural Forces'),
         ];
       }
     }
@@ -1354,6 +1402,7 @@ class PredefinedData {
 
     // 12. İngilizce
     if (c.contains('ingilizce') || c.contains('dil') || c == 'ing') {
+      if (e.contains('lgs')) return getTopicsForExam('LGS', courseId: 'ingilizce');
       return getTopicsForExam('YDS', courseId: 'ingilizce');
     }
 
