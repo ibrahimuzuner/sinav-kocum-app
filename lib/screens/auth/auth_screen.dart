@@ -33,6 +33,8 @@ class _AuthScreenState extends State<AuthScreen> {
   final TextEditingController _regPasswordController = TextEditingController();
   final TextEditingController _regTeacherCodeController = TextEditingController();
   final TextEditingController _teacherSpecialtyController = TextEditingController();
+  final TextEditingController _regSchoolController = TextEditingController();
+  String _selectedGradeLevel = '12. Sınıf';
   bool _regObscurePassword = true;
   String _selectedRole = 'student'; // 'student' veya 'teacher'
   bool _isRegistering = false;
@@ -60,6 +62,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _dailyTargetHours = def.recommendedHours;
     _isCustomDepartment = false;
     _customDepartmentController.text = '';
+    _selectedGradeLevel = GradeLevels.defaultForExam(exam);
   }
 
   @override
@@ -71,6 +74,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _regPasswordController.dispose();
     _regTeacherCodeController.dispose();
     _teacherSpecialtyController.dispose();
+    _regSchoolController.dispose();
     _customDepartmentController.dispose();
     super.dispose();
   }
@@ -639,6 +643,47 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             const SizedBox(height: 14),
 
+            // 🏫 OKUL VE SINIF SEÇİMİ
+            const Text('Okuduğun Okul / Kurum', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _regSchoolController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                hintText: 'Örn: Atatürk Anadolu Lisesi',
+                prefixIcon: Icon(Icons.school_outlined),
+              ),
+              validator: (v) {
+                if (!isTeacher && (v == null || v.trim().isEmpty)) {
+                  return 'Lütfen okul adını yazın';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            const Text('Kaçıncı Sınıfsın?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: GradeLevels.availableGrades.map((grade) {
+                final isSelected = _selectedGradeLevel == grade;
+                return ChoiceChip(
+                  label: Text(grade),
+                  selected: isSelected,
+                  onSelected: (_) => setState(() => _selectedGradeLevel = grade),
+                  selectedColor: const Color(0xFF4F46E5),
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: isSelected ? Colors.white : null,
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+
             // 🎯 HEDEF BÖLÜM / PROGRAM SEÇİMİ
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -929,6 +974,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           password: _regPasswordController.text.trim(),
                           role: _selectedRole,
                           teacherCodeInput: isTeacher ? null : _regTeacherCodeController.text.trim(),
+                          schoolName: isTeacher ? null : _regSchoolController.text.trim(),
+                          gradeLevel: isTeacher ? null : _selectedGradeLevel,
                         );
 
                         if (!mounted) return;

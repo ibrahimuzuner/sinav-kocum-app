@@ -20,6 +20,8 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _firstNameController;
   late TextEditingController _lastNameController;
+  late TextEditingController _schoolNameController;
+  late String _selectedGradeLevel;
   late DateTime _birthDate;
   late String _selectedExam;
   late int _dailyTargetHours;
@@ -34,6 +36,11 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     super.initState();
     _firstNameController = TextEditingController(text: widget.profile.firstName);
     _lastNameController = TextEditingController(text: widget.profile.lastName);
+    _schoolNameController = TextEditingController(text: widget.profile.schoolName ?? '');
+    _selectedGradeLevel = (widget.profile.gradeLevel != null &&
+            GradeLevels.availableGrades.contains(widget.profile.gradeLevel))
+        ? widget.profile.gradeLevel!
+        : GradeLevels.defaultForExam(widget.profile.targetExam);
     _birthDate = widget.profile.birthDate;
     _selectedExam = widget.profile.targetExam;
     _dailyTargetHours = widget.profile.dailyTargetHours;
@@ -84,6 +91,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   void dispose() {
     _firstNameController.dispose();
     _lastNameController.dispose();
+    _schoolNameController.dispose();
     _customDepartmentController.dispose();
     super.dispose();
   }
@@ -379,6 +387,40 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                 ),
                 const SizedBox(height: 16),
 
+                // OKUL VE SINIF BİLGİSİ
+                const Text('Okuduğun Okul / Kurum', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _schoolNameController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    hintText: 'Örn: Atatürk Anadolu Lisesi',
+                    prefixIcon: Icon(Icons.school_outlined),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text('Sınıf Düzeyi', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: GradeLevels.availableGrades.map((grade) {
+                    final isSelected = _selectedGradeLevel == grade;
+                    return ChoiceChip(
+                      label: Text(grade),
+                      selected: isSelected,
+                      onSelected: (_) => setState(() => _selectedGradeLevel = grade),
+                      selectedColor: const Color(0xFF4F46E5),
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        color: isSelected ? Colors.white : null,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+
                 // 5. HEDEF BÖLÜM / PROGRAM SEÇİMİ
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -606,6 +648,12 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                         dailyTargetHours: widget.profile.isTeacher ? 0 : _dailyTargetHours,
                         targetScore: widget.profile.isTeacher ? 0.0 : _targetScore,
                         targetNet: widget.profile.isTeacher ? 0.0 : _targetNet,
+                        schoolName: widget.profile.isTeacher
+                            ? null
+                            : _schoolNameController.text.trim(),
+                        gradeLevel: widget.profile.isTeacher
+                            ? null
+                            : _selectedGradeLevel,
                       );
 
                       await userProvider.updateProfile(updatedProfile);

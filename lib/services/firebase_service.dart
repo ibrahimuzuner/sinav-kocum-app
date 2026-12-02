@@ -125,6 +125,8 @@ class AppFirebaseService {
       if (profile.institutionRole != null) 'institutionRole': profile.institutionRole,
       if (profile.institutionStatus != null) 'institutionStatus': profile.institutionStatus,
       if (profile.institutionLogoBase64 != null) 'institutionLogoBase64': profile.institutionLogoBase64,
+      if (profile.schoolName != null) 'schoolName': profile.schoolName,
+      if (profile.gradeLevel != null) 'gradeLevel': profile.gradeLevel,
       'platform': kIsWeb ? 'web' : 'mobile',
     };
 

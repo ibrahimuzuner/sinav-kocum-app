@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/user_profile_model.dart';
 import '../providers/timer_provider.dart';
 import '../providers/user_provider.dart';
 import '../providers/study_provider.dart';
@@ -23,20 +24,175 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   int _teacherRefreshTrigger = 0;
+  bool _hasCheckedSchoolPrompt = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) {
         final userProvider = context.read<UserProvider>();
         if (userProvider.targetExam.isNotEmpty) {
           context.read<StudyProvider>().setCurrentExam(userProvider.targetExam);
         }
-        userProvider.syncCloudUserData();
+        await userProvider.syncCloudUserData();
+        if (mounted) {
+          _checkSchoolAndGradeOnStart();
+        }
       }
     });
+  }
+
+  Future<void> _checkSchoolAndGradeOnStart() async {
+    if (_hasCheckedSchoolPrompt) return;
+    _hasCheckedSchoolPrompt = true;
+
+    final userProvider = context.read<UserProvider>();
+    final profile = userProvider.userProfile;
+    if (profile == null || profile.isTeacher) return;
+
+    final missingSchool = (profile.schoolName ?? '').trim().isEmpty;
+    final missingGrade = (profile.gradeLevel ?? '').trim().isEmpty;
+    if (!missingSchool && !missingGrade) return;
+
+    final schoolController = TextEditingController(text: profile.schoolName ?? '');
+    String selectedGrade = (profile.gradeLevel != null &&
+            GradeLevels.availableGrades.contains(profile.gradeLevel))
+        ? profile.gradeLevel!
+        : GradeLevels.defaultForExam(profile.targetExam);
+    String selectedExam = ExamTypes.availableExams.contains(profile.targetExam)
+        ? profile.targetExam
+        : ExamTypes.availableExams.first;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              title: const Row(
+                children: [
+                  Icon(Icons.school_rounded, color: Color(0xFF4F46E5)),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Okul ve Sınıf Bilgilerin',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Çalışmaya başlamadan önce hedef sınavını, okulunu ve sınıfını seç.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Hedef Sınav', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      value: selectedExam,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      items: ExamTypes.availableExams
+                          .map((e) => DropdownMenuItem(value: e, child: Text(e, style: const TextStyle(fontSize: 13))))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() {
+                            selectedExam = val;
+                            selectedGrade = GradeLevels.defaultForExam(val);
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Okuduğun Okul / Kurum *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: schoolController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        hintText: 'Örn: Atatürk Anadolu Lisesi',
+                        prefixIcon: Icon(Icons.school_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Kaçıncı Sınıfsın?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: GradeLevels.availableGrades.map((grade) {
+                        final isSel = selectedGrade == grade;
+                        return ChoiceChip(
+                          label: Text(grade, style: const TextStyle(fontSize: 11.5)),
+                          selected: isSel,
+                          selectedColor: const Color(0xFF4F46E5),
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isSel ? Colors.white : null,
+                          ),
+                          onSelected: (_) => setDialogState(() => selectedGrade = grade),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    final school = schoolController.text.trim();
+                    if (school.isEmpty) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Lütfen okul veya kurum adını girin.'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      return;
+                    }
+                    final updated = profile.copyWith(
+                      targetExam: selectedExam,
+                      schoolName: school,
+                      gradeLevel: selectedGrade,
+                    );
+                    await userProvider.updateProfile(updated);
+                    if (mounted) {
+                      context.read<StudyProvider>().setCurrentExam(selectedExam);
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF4F46E5),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Kaydet ve Başla'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    schoolController.dispose();
   }
 
   @override

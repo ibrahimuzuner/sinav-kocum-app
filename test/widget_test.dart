@@ -777,4 +777,26 @@ void main() {
       expect(nisanur.courseScores.firstWhere((c) => c.courseId == 'fizik').netScore, 1.0);
     }
   });
+
+  test('UserProfileModel stores and serializes schoolName and gradeLevel with exam defaults', () {
+    expect(GradeLevels.defaultForExam('LGS'), '8. Sınıf');
+    expect(GradeLevels.defaultForExam('YKS (Sayısal)'), '12. Sınıf');
+    expect(GradeLevels.defaultForExam('KPSS (Genel Yetenek - Kültür)'), 'Üniversite / KPSS');
+
+    final profile = UserProfileModel(
+      id: 'stu_school_1',
+      firstName: 'Zeynep',
+      lastName: 'Kaya',
+      email: 'zeynep@example.com',
+      birthDate: DateTime(2009, 3, 12),
+      targetExam: 'YKS (Eşit Ağırlık)',
+      createdAt: DateTime(2026, 12, 2),
+      schoolName: 'Atatürk Anadolu Lisesi',
+      gradeLevel: '11. Sınıf',
+    );
+
+    final decoded = UserProfileModel.fromJson(profile.toJson());
+    expect(decoded.schoolName, 'Atatürk Anadolu Lisesi');
+    expect(decoded.gradeLevel, '11. Sınıf');
+  });
 }

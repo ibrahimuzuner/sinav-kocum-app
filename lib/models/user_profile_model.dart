@@ -48,6 +48,10 @@ class UserProfileModel {
   final String? institutionStatus; // 'pending' (onay bekliyor), 'approved' (aktif)
   final String? institutionLogoBase64; // Kurum Logosu
 
+  // Öğrenci Okul & Sınıf Bilgileri
+  final String? schoolName; // Öğrencinin okuduğu okul / kurum adı
+  final String? gradeLevel; // Sınıf düzeyi (örn: 12. Sınıf, Mezun, 8. Sınıf)
+
   const UserProfileModel({
     required this.id,
     required this.firstName,
@@ -84,6 +88,8 @@ class UserProfileModel {
     this.institutionRole,
     this.institutionStatus,
     this.institutionLogoBase64,
+    this.schoolName,
+    this.gradeLevel,
   });
 
   String get fullName => '$firstName $lastName'.trim();
@@ -294,6 +300,8 @@ class UserProfileModel {
       'institutionRole': institutionRole,
       'institutionStatus': institutionStatus,
       'institutionLogoBase64': institutionLogoBase64,
+      'schoolName': schoolName,
+      'gradeLevel': gradeLevel,
     };
   }
 
@@ -346,6 +354,8 @@ class UserProfileModel {
       institutionRole: json['institutionRole'] as String?,
       institutionStatus: json['institutionStatus'] as String?,
       institutionLogoBase64: json['institutionLogoBase64'] as String?,
+      schoolName: json['schoolName'] as String?,
+      gradeLevel: json['gradeLevel'] as String?,
     );
   }
 
@@ -388,6 +398,8 @@ class UserProfileModel {
     String? institutionStatus,
     String? institutionLogoBase64,
     bool clearInstitution = false,
+    String? schoolName,
+    String? gradeLevel,
   }) {
     return UserProfileModel(
       id: id ?? this.id,
@@ -427,7 +439,30 @@ class UserProfileModel {
       institutionRole: clearInstitution ? null : (institutionRole ?? this.institutionRole),
       institutionStatus: clearInstitution ? null : (institutionStatus ?? this.institutionStatus),
       institutionLogoBase64: clearInstitution ? null : (institutionLogoBase64 ?? this.institutionLogoBase64),
+      schoolName: schoolName ?? this.schoolName,
+      gradeLevel: gradeLevel ?? this.gradeLevel,
     );
+  }
+}
+
+class GradeLevels {
+  static const List<String> availableGrades = [
+    '8. Sınıf',
+    '9. Sınıf',
+    '10. Sınıf',
+    '11. Sınıf',
+    '12. Sınıf',
+    'Mezun',
+    'Üniversite / KPSS',
+  ];
+
+  static String defaultForExam(String exam) {
+    final lower = exam.toLowerCase();
+    if (lower.contains('lgs')) return '8. Sınıf';
+    if (lower.contains('kpss') || lower.contains('ags') || lower.contains('hmgs') || lower.contains('dgs') || lower.contains('ales')) {
+      return 'Üniversite / KPSS';
+    }
+    return '12. Sınıf';
   }
 }
 

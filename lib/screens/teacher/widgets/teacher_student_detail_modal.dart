@@ -635,6 +635,20 @@ class _TeacherStudentDetailModalState extends State<TeacherStudentDetailModal>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                          if ((widget.student.schoolName ?? '').isNotEmpty || (widget.student.gradeLevel ?? '').isNotEmpty)
+                            Text(
+                              '🏫 ${[
+                                if ((widget.student.schoolName ?? '').isNotEmpty) widget.student.schoolName!,
+                                if ((widget.student.gradeLevel ?? '').isNotEmpty) widget.student.gradeLevel!,
+                              ].join(' • ')}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                         ],
                       ),
                     ),

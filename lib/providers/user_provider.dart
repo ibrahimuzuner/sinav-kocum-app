@@ -144,6 +144,8 @@ class UserProvider with ChangeNotifier {
         final cloudInstRole = cloudData['institutionRole'] as String?;
         final cloudInstStatus = cloudData['institutionStatus'] as String?;
         final cloudInstLogo = cloudData['institutionLogoBase64'] as String?;
+        final cloudSchoolName = cloudData['schoolName'] as String?;
+        final cloudGradeLevel = cloudData['gradeLevel'] as String?;
         final hasCloudInst = cloudInstId != null && cloudInstId.isNotEmpty;
         final clearInst = cloudData.containsKey('institutionId') && !hasCloudInst;
 
@@ -177,6 +179,12 @@ class UserProvider with ChangeNotifier {
           institutionRole: hasCloudInst ? cloudInstRole : (clearInst ? null : _userProfile!.institutionRole),
           institutionStatus: hasCloudInst ? cloudInstStatus : (clearInst ? null : _userProfile!.institutionStatus),
           institutionLogoBase64: hasCloudInst ? cloudInstLogo : (clearInst ? null : _userProfile!.institutionLogoBase64),
+          schoolName: (cloudSchoolName != null && cloudSchoolName.isNotEmpty)
+              ? cloudSchoolName
+              : _userProfile!.schoolName,
+          gradeLevel: (cloudGradeLevel != null && cloudGradeLevel.isNotEmpty)
+              ? cloudGradeLevel
+              : _userProfile!.gradeLevel,
         );
 
         // Eğer öğretmen ise ve henüz yerel profilde kurum görünmüyorsa sunucuda kurumunu ara
@@ -222,6 +230,8 @@ class UserProvider with ChangeNotifier {
     String? password,
     String role = 'student',
     String? teacherCodeInput,
+    String? schoolName,
+    String? gradeLevel,
   }) async {
     final now = DateTime.now();
     final cleanEmail = email.trim().toLowerCase();
@@ -296,6 +306,8 @@ class UserProvider with ChangeNotifier {
       teacherId: linkedTeacherId,
       teacherName: linkedTeacherName,
       teacherEmail: linkedTeacherEmail,
+      schoolName: schoolName?.trim().isNotEmpty == true ? schoolName!.trim() : null,
+      gradeLevel: gradeLevel?.trim().isNotEmpty == true ? gradeLevel!.trim() : null,
     );
 
     _userProfile = newProfile;
