@@ -147,7 +147,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Column(
                   children: [
                     const Text(
-                      'Sınav Koçum 🎓',
+                      'Sınav Koçun 🎓',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                     ),

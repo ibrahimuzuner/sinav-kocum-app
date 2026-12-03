@@ -687,7 +687,7 @@ class DashboardScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '👑 Sınav Koçum PRO\'ya Yükselt',
+                    '👑 Sınav Koçun PRO\'ya Yükselt',
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                   ),
                   SizedBox(height: 2),

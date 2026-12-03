@@ -89,9 +89,9 @@ class PdfReportService {
     final pdf = pw.Document(
       title: effectiveInstName != null
           ? '$effectiveInstName - Öğrenci Analiz Raporu'
-          : 'Sınav Koçum - Analiz Raporu',
-      author: effectiveInstName ?? 'Sınav Koçum',
-      creator: 'Sınav Koçum Uygulaması',
+          : 'Sınav Koçun - Analiz Raporu',
+      author: effectiveInstName ?? 'Sınav Koçun',
+      creator: 'Sınav Koçun Uygulaması',
     );
 
     // İstatistik Hesaplamaları
@@ -268,7 +268,7 @@ class PdfReportService {
         ? institutionName.toUpperCase()
         : 'SINAV KOÇUM';
     final subtitle = (institutionName != null && institutionName.isNotEmpty)
-        ? 'Öğrenci Performans ve Gelişim Raporu • Sınav Koçum Altyapısı'
+        ? 'Öğrenci Performans ve Gelişim Raporu • Sınav Koçun Altyapısı'
         : 'Öğrenci Performans ve Başarı Analiz Raporu';
 
     return pw.Container(
@@ -346,8 +346,8 @@ class PdfReportService {
 
   static pw.Widget _buildPdfFooter(pw.Context context, String? institutionName) {
     final branding = (institutionName != null && institutionName.isNotEmpty)
-        ? '$institutionName • Sınav Koçum Kurumsal Takip'
-        : 'Sınav Koçum • Hedefine Emin Adımlarla İlerle';
+        ? '$institutionName • Sınav Koçun Kurumsal Takip'
+        : 'Sınav Koçun • Hedefine Emin Adımlarla İlerle';
 
     return pw.Container(
       margin: const pw.EdgeInsets.only(top: 12),
@@ -613,7 +613,7 @@ class PdfReportService {
       await Printing.sharePdf(
         bytes: pdfBytes,
         filename: fileName,
-        subject: '${user.fullName.isNotEmpty ? user.fullName : user.firstName} - Sınav Koçum Analiz Raporu',
+        subject: '${user.fullName.isNotEmpty ? user.fullName : user.firstName} - Sınav Koçun Analiz Raporu',
       );
     } else {
       await Printing.layoutPdf(
@@ -648,7 +648,7 @@ class PdfReportService {
     await Printing.sharePdf(
       bytes: pdfBytes,
       filename: fileName,
-      subject: '${user.fullName.isNotEmpty ? user.fullName : user.firstName} - Sınav Koçum Analiz Raporu',
+      subject: '${user.fullName.isNotEmpty ? user.fullName : user.firstName} - Sınav Koçun Analiz Raporu',
     );
   }
 
@@ -698,9 +698,9 @@ class PdfReportService {
     final pdf = pw.Document(
       title: effectiveInstName != null
           ? '$effectiveInstName - ${student.fullName} Raporu'
-          : 'Sınav Koçum - ${student.fullName} Raporu',
+          : 'Sınav Koçun - ${student.fullName} Raporu',
       author: effectiveInstName ?? coach.fullName,
-      creator: 'Sınav Koçum Uygulaması',
+      creator: 'Sınav Koçun Uygulaması',
     );
 
     pdf.addPage(

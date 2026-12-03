@@ -1,0 +1,61 @@
+name: Web Sitesi ve Flutter Web Yayınlama
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'web sitesi/**'
+      - 'lib/**'
+      - 'web/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/deploy_web.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu Klonla
+        uses: actions/checkout@v4
+
+      - name: Flutter Kurulumu
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Bağımlılıkları İndir
+        run: flutter pub get
+
+      - name: Flutter Web Derle (/uygulama/ alt yolu)
+        run: flutter build web --release --base-href "/uygulama/"
+
+      - name: Yayın Klasörünü Birleştir
+        run: |
+          rm -rf dist
+          mkdir -p dist/uygulama
+          cp -r "web sitesi/." dist/
+          cp -r build/web/. dist/uygulama/
+
+      - name: GitHub Pages Artifact Yükle
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: GitHub Pages Yayına Al
+        id: deployment
+        uses: actions/deploy-pages@v4

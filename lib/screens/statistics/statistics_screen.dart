@@ -638,7 +638,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 🏆 En Başarılı Ders: $bestCourse
 💡 Geliştirilmesi Gereken Ders: $weakCourse
 
-Sınav Koçum ile hedefine emin adımlarla ilerle! 🚀
+Sınav Koçun ile hedefine emin adımlarla ilerle! 🚀
 ''';
 
     showModalBottomSheet(

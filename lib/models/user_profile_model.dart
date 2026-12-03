@@ -447,6 +447,7 @@ class UserProfileModel {
 
 class GradeLevels {
   static const List<String> availableGrades = [
+    '7. Sınıf',
     '8. Sınıf',
     '9. Sınıf',
     '10. Sınıf',

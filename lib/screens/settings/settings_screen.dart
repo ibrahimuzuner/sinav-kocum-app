@@ -213,8 +213,8 @@ class SettingsScreen extends StatelessWidget {
                         children: [
                           Text(
                             userProvider.remainingPremiumDays > 0
-                                ? '👑 Sınav Koçum PRO • ${userProvider.remainingPremiumDays} Gün Kaldı'
-                                : '👑 Sınav Koçum PRO Aktif',
+                                ? '👑 Sınav Koçun PRO • ${userProvider.remainingPremiumDays} Gün Kaldı'
+                                : '👑 Sınav Koçun PRO Aktif',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -728,7 +728,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 title: const Text(
-                  'Sınav Koçum',
+                  'Sınav Koçun',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 subtitle: const Column(
@@ -741,7 +741,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      '© 2026 Sınav Koçum. Tüm hakları saklıdır.',
+                      '© 2026 Sınav Koçun. Tüm hakları saklıdır.',
                       style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
                     ),
                   ],

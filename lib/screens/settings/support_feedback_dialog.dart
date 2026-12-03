@@ -87,7 +87,7 @@ class _SupportFeedbackDialogState extends State<SupportFeedbackDialog> {
     final cleanCategory = _selectedCategory.replaceAll(RegExp(r'^[^\s]+\s*'), '');
     final name = _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'Kullanıcı';
     final exam = _examController.text.trim().isNotEmpty ? ' [${_examController.text.trim()}]' : '';
-    return '[Sınav Koçum Destek] $cleanCategory - $name$exam';
+    return '[Sınav Koçun Destek] $cleanCategory - $name$exam';
   }
 
   String _buildFormattedBody() {
@@ -105,7 +105,7 @@ class _SupportFeedbackDialogState extends State<SupportFeedbackDialog> {
     buffer.writeln(_messageController.text.trim());
     buffer.writeln('');
     buffer.writeln('-------------------------------------------');
-    buffer.writeln('Bu bildirim Sınav Koçum uygulaması üzerinden oluşturulmuştur.');
+    buffer.writeln('Bu bildirim Sınav Koçun uygulaması üzerinden oluşturulmuştur.');
     return buffer.toString();
   }
 

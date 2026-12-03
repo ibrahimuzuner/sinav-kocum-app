@@ -171,7 +171,7 @@ class _SinavTakipAppState extends State<SinavTakipApp> {
     final userProvider = Provider.of<UserProvider>(context);
 
     return MaterialApp(
-      title: 'Sınav Koçum',
+      title: 'Sınav Koçun',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

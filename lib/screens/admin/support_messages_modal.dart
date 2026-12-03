@@ -232,7 +232,7 @@ class _SupportMessagesModalState extends State<SupportMessagesModal> {
                                         onPressed: () {
                                           UrlLauncherHelper.openMail(
                                             to: email,
-                                            subject: 'Re: Sınav Koçum Destek [$category]',
+                                            subject: 'Re: Sınav Koçun Destek [$category]',
                                             body: 'Merhaba $name,\n\n',
                                           );
                                         },

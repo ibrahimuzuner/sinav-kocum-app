@@ -1258,7 +1258,7 @@ class AppFirebaseService {
     // 2. FormSubmit üzerinden sinavkocumapp@gmail.com adresine arka planda otomatik e-posta tetikleme
     try {
       final emailFields = <String, String>{
-        '_subject': '[Sınav Koçum Destek] $category - $userName (${targetExam.isNotEmpty ? targetExam : "Genel"})',
+        '_subject': '[Sınav Koçun Destek] $category - $userName (${targetExam.isNotEmpty ? targetExam : "Genel"})',
         '_captcha': 'false',
         '_template': 'table',
         'name': userName.isNotEmpty ? userName : 'Kullanıcı',

@@ -493,7 +493,7 @@ class _PremiumUpgradeModalState extends State<PremiumUpgradeModal> {
               _buildContactInfoBox(),
             ] else ...[
               Text(
-                'Sınav Koçum ${isTeacherPlan ? "Öğretmen PRO (₺149,99/Ay)" : "Öğrenci PRO (₺34,99/Ay)"} üyeliğinizi anında aktif etmek için iletişime geçebilirsiniz:',
+                'Sınav Koçun ${isTeacherPlan ? "Öğretmen PRO (₺149,99/Ay)" : "Öğrenci PRO (₺34,99/Ay)"} üyeliğinizi anında aktif etmek için iletişime geçebilirsiniz:',
               ),
               const SizedBox(height: 12),
               _buildContactInfoBox(),
@@ -520,7 +520,7 @@ class _PremiumUpgradeModalState extends State<PremiumUpgradeModal> {
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('🏢 DereceLab • Sınav Koçum', style: TextStyle(fontWeight: FontWeight.bold)),
+          Text('🏢 DereceLab • Sınav Koçun', style: TextStyle(fontWeight: FontWeight.bold)),
           SizedBox(height: 4),
           Text('📧 E-posta: sinavkocumapp@gmail.com'),
           SizedBox(height: 4),
