@@ -79,6 +79,83 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  Future<void> _showForgotPasswordDialog() async {
+    final resetEmailController = TextEditingController(text: _loginEmailController.text.trim());
+    bool isSending = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('Şifre Sıfırlama', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Kayıtlı e-posta adresinizi girin, şifre sıfırlama bağlantısı gönderelim.',
+                    style: TextStyle(fontSize: 12.5, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: resetEmailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'E-Posta Adresi',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSending ? null : () => Navigator.pop(ctx),
+                  child: const Text('Vazgeç'),
+                ),
+                ElevatedButton(
+                  onPressed: isSending
+                      ? null
+                      : () async {
+                          final mail = resetEmailController.text.trim();
+                          if (!EmailValidator.isValid(mail)) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(content: Text('Lütfen geçerli bir e-posta adresi girin.')),
+                            );
+                            return;
+                          }
+                          setDialogState(() => isSending = true);
+                          final err = await context.read<UserProvider>().sendPasswordResetEmail(mail);
+                          if (!ctx.mounted) return;
+                          setDialogState(() => isSending = false);
+                          Navigator.pop(ctx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  err ?? 'Şifre sıfırlama bağlantısı $mail adresine gönderildi.',
+                                ),
+                                backgroundColor: err == null ? const Color(0xFF10B981) : Colors.redAccent,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        },
+                  child: isSending
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Gönder'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    resetEmailController.dispose();
+  }
+
   int get _calculatedAge {
     final now = DateTime.now();
     int age = now.year - _birthDate.year;
@@ -278,7 +355,22 @@ class _AuthScreenState extends State<AuthScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _showForgotPasswordDialog,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Şifremi Unuttum?',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // Giriş Yap Butonu
             SizedBox(
@@ -302,7 +394,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: const Text(
-                                  'Bu e-posta ile kayıtlı bir hesap bulunamadı veya bağlantı kurulamadı. Lütfen e-postayı kontrol edin.',
+                                  'E-posta adresi veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.',
                                 ),
                                 backgroundColor: Colors.red.shade700,
                                 behavior: SnackBarBehavior.floating,

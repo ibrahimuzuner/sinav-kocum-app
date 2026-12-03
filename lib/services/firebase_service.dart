@@ -21,6 +21,13 @@ import '../utils/form_submit_helper.dart';
 /// 3 aylık deneme ve üyelik durumunu, ödevleri, mesajları ve çalışma istatistiklerini
 /// Firebase Cloud Firestore'a senkronize eder.
 /// Hem yerel SDK hem de Web/Çapraz Platform için doğrudan Firestore REST API desteği içerir.
+enum AuthVerifyResult {
+  valid,
+  wrongPassword,
+  userNotFound,
+  networkError,
+}
+
 class AppFirebaseService {
   static final AppFirebaseService _instance = AppFirebaseService._internal();
   factory AppFirebaseService() => _instance;
@@ -127,6 +134,7 @@ class AppFirebaseService {
       if (profile.institutionLogoBase64 != null) 'institutionLogoBase64': profile.institutionLogoBase64,
       if (profile.schoolName != null) 'schoolName': profile.schoolName,
       if (profile.gradeLevel != null) 'gradeLevel': profile.gradeLevel,
+      if (profile.passwordHash != null) 'passwordHash': profile.passwordHash,
       'platform': kIsWeb ? 'web' : 'mobile',
     };
 
@@ -1034,6 +1042,92 @@ class AppFirebaseService {
       'coachNote': coachNote,
       'coachNoteUpdatedAt': nowIso,
     });
+  }
+
+  /// Firebase Auth ile e-posta ve şifre doğrular
+  Future<AuthVerifyResult> verifyPasswordWithFirebaseAuth({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final signInUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$_apiKey');
+      final resp = await http.post(
+        signInUri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email.trim(),
+          'password': password,
+          'returnSecureToken': true,
+        }),
+      ).timeout(const Duration(seconds: 10));
+
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (resp.statusCode == 200 && data['idToken'] != null) {
+        return AuthVerifyResult.valid;
+      }
+      final errMsg = (data['error']?['message'] ?? '').toString().toUpperCase();
+      if (errMsg.contains('EMAIL_NOT_FOUND')) {
+        return AuthVerifyResult.userNotFound;
+      }
+      if (errMsg.contains('INVALID_PASSWORD') ||
+          errMsg.contains('INVALID_LOGIN_CREDENTIALS') ||
+          errMsg.contains('USER_DISABLED') ||
+          errMsg.contains('TOO_MANY_ATTEMPTS')) {
+        return AuthVerifyResult.wrongPassword;
+      }
+      return AuthVerifyResult.networkError;
+    } catch (e) {
+      debugPrint('verifyPasswordWithFirebaseAuth hatası: $e');
+      return AuthVerifyResult.networkError;
+    }
+  }
+
+  /// Eski (legacy) Firestore hesabını Firebase Auth'a kaydeder
+  Future<bool> registerFirebaseAuthAccount({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final signUpUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$_apiKey');
+      final resp = await http.post(
+        signUpUri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email.trim(),
+          'password': password,
+          'returnSecureToken': true,
+        }),
+      ).timeout(const Duration(seconds: 10));
+      return resp.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Firebase Auth üzerinden şifre sıfırlama e-postası gönderir
+  Future<String?> sendPasswordResetEmail(String email) async {
+    try {
+      final oobUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$_apiKey');
+      final resp = await http.post(
+        oobUri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'requestType': 'PASSWORD_RESET',
+          'email': email.trim(),
+        }),
+      ).timeout(const Duration(seconds: 10));
+      if (resp.statusCode == 200) {
+        return null;
+      }
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final err = (data['error']?['message'] ?? '').toString();
+      if (err.contains('EMAIL_NOT_FOUND')) {
+        return 'Bu e-posta adresi ile kayıtlı bir şifre hesabı bulunamadı.';
+      }
+      return 'Şifre sıfırlama bağlantısı gönderilemedi ($err).';
+    } catch (e) {
+      return 'Bağlantı hatası: Lütfen internetinizi kontrol edin.';
+    }
   }
 
   /// Firebase Auth üzerinden e-posta doğrulama linki gönderir (Evrensel HTTP)

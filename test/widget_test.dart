@@ -813,4 +813,14 @@ void main() {
     expect(PredefinedData.getAssignmentTopics(courseName: 'Din Kültürü', targetExam: 'LGS').length, 5);
     expect(PredefinedData.getAssignmentTopics(courseName: 'Fen Bilimleri', targetExam: 'LGS').length, 7);
   });
+
+  test('UserProfileModel hashPassword produces consistent salted SHA-256 hashes and rejects wrong passwords', () {
+    final hash1 = UserProfileModel.hashPassword('Ali@Test.com', 'Gizli123');
+    final hash2 = UserProfileModel.hashPassword('  ali@test.com ', 'Gizli123');
+    final wrongHash = UserProfileModel.hashPassword('ali@test.com', 'YanlisSifre');
+
+    expect(hash1, hash2);
+    expect(hash1 == wrongHash, false);
+    expect(hash1.length, 64);
+  });
 }

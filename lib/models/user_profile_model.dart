@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'assignment_model.dart';
 import 'coach_message_model.dart';
 import 'mock_exam_model.dart';
@@ -51,6 +52,7 @@ class UserProfileModel {
   // Öğrenci Okul & Sınıf Bilgileri
   final String? schoolName; // Öğrencinin okuduğu okul / kurum adı
   final String? gradeLevel; // Sınıf düzeyi (örn: 12. Sınıf, Mezun, 8. Sınıf)
+  final String? passwordHash; // Tuzlanmış SHA-256 şifre özeti (çevrimdışı ve legacy doğrulama için)
 
   const UserProfileModel({
     required this.id,
@@ -90,6 +92,7 @@ class UserProfileModel {
     this.institutionLogoBase64,
     this.schoolName,
     this.gradeLevel,
+    this.passwordHash,
   });
 
   String get fullName => '$firstName $lastName'.trim();
@@ -302,6 +305,7 @@ class UserProfileModel {
       'institutionLogoBase64': institutionLogoBase64,
       'schoolName': schoolName,
       'gradeLevel': gradeLevel,
+      'passwordHash': passwordHash,
     };
   }
 
@@ -356,6 +360,7 @@ class UserProfileModel {
       institutionLogoBase64: json['institutionLogoBase64'] as String?,
       schoolName: json['schoolName'] as String?,
       gradeLevel: json['gradeLevel'] as String?,
+      passwordHash: json['passwordHash'] as String?,
     );
   }
 
@@ -400,6 +405,7 @@ class UserProfileModel {
     bool clearInstitution = false,
     String? schoolName,
     String? gradeLevel,
+    String? passwordHash,
   }) {
     return UserProfileModel(
       id: id ?? this.id,
@@ -441,7 +447,14 @@ class UserProfileModel {
       institutionLogoBase64: clearInstitution ? null : (institutionLogoBase64 ?? this.institutionLogoBase64),
       schoolName: schoolName ?? this.schoolName,
       gradeLevel: gradeLevel ?? this.gradeLevel,
+      passwordHash: passwordHash ?? this.passwordHash,
     );
+  }
+
+  /// E-posta ve şifreden tuzlanmış SHA-256 özeti üretir
+  static String hashPassword(String email, String password) {
+    final normalized = '${email.trim().toLowerCase()}:$password';
+    return sha256.convert(utf8.encode(normalized)).toString();
   }
 }
 

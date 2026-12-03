@@ -308,6 +308,9 @@ class UserProvider with ChangeNotifier {
       teacherEmail: linkedTeacherEmail,
       schoolName: schoolName?.trim().isNotEmpty == true ? schoolName!.trim() : null,
       gradeLevel: gradeLevel?.trim().isNotEmpty == true ? gradeLevel!.trim() : null,
+      passwordHash: (password != null && password.isNotEmpty)
+          ? UserProfileModel.hashPassword(cleanEmail, password)
+          : null,
     );
 
     _userProfile = newProfile;
@@ -538,41 +541,75 @@ class UserProvider with ChangeNotifier {
     syncCloudUserData();
   }
 
-  /// E-posta ile giriş yap (Önce Firestore bulutundan en güncel profili getir, çevrimdışıysa yerel hafıza)
+  /// E-posta ve şifre ile giriş yap (Firebase Auth + tuzlanmış SHA-256 şifre özeti doğrulamalı)
   Future<bool> loginWithEmail({
     required String email,
     required String password,
   }) async {
     final cleanEmail = email.toLowerCase().trim();
-    if (password.isNotEmpty) {
-      await _storage.setLastAuthPassword(password);
-    }
+    if (password.isEmpty) return false;
+    final inputHash = UserProfileModel.hashPassword(cleanEmail, password);
 
-    // 1. Önce Firestore bulutundan en güncel profili sorgula
+    // 1. Önce buluttan veya yerel hafızadan profili bul
+    UserProfileModel? profile;
+    bool fetchedFromCloud = false;
     try {
-      final cloudProfile = await _firebaseService.fetchProfileByEmail(cleanEmail);
-      if (cloudProfile != null) {
-        _userProfile = cloudProfile;
-        await _storage.saveUserProfile(cloudProfile);
-        notifyListeners();
-        syncCloudUserData();
-        return true;
-      }
+      profile = await _firebaseService.fetchProfileByEmail(cleanEmail);
+      if (profile != null) fetchedFromCloud = true;
     } catch (e) {
       debugPrint('Cloud profil getirme hatası (yerel deneniyor): $e');
     }
+    profile ??= _storage.findProfileByEmail(cleanEmail);
+    if (profile == null) return false;
 
-    // 2. Buluta ulaşılamazsa (çevrimdışı vb.) yerel hafızadan kontrol et
-    final existing = _storage.findProfileByEmail(cleanEmail);
-    if (existing != null) {
-      _userProfile = existing;
-      await _storage.saveUserProfile(existing);
-      notifyListeners();
-      syncCloudUserData();
-      return true;
+    // 2. Firebase Auth ile şifreyi sunucu tarafında doğrula
+    final authResult = await _firebaseService.verifyPasswordWithFirebaseAuth(
+      email: cleanEmail,
+      password: password,
+    );
+
+    if (authResult == AuthVerifyResult.wrongPassword) {
+      return false;
     }
 
-    return false;
+    if (authResult == AuthVerifyResult.valid) {
+      // Sunucu şifreyi doğruladı; profilde passwordHash yoksa güncelleyelim
+      if (profile.passwordHash != inputHash) {
+        profile = profile.copyWith(passwordHash: inputHash);
+        _firebaseService.syncUserProfile(profile);
+      }
+    } else {
+      // userNotFound (eski/legacy hesap) veya networkError (çevrimdışı)
+      final storedHash = profile.passwordHash;
+      if (storedHash != null && storedHash.isNotEmpty) {
+        if (storedHash != inputHash) {
+          return false;
+        }
+        if (authResult == AuthVerifyResult.userNotFound) {
+          _firebaseService.registerFirebaseAuthAccount(email: cleanEmail, password: password);
+        }
+      } else if (authResult == AuthVerifyResult.userNotFound && fetchedFromCloud) {
+        // Şifre hash'i ve Firebase Auth kaydı hiç olmayan eski hesaplarda ilk girişte şifreyi tanımla
+        profile = profile.copyWith(passwordHash: inputHash);
+        _firebaseService.syncUserProfile(profile);
+        _firebaseService.registerFirebaseAuthAccount(email: cleanEmail, password: password);
+      } else {
+        // Çevrimdışı ve hiç şifre hash'i yok -> güvenlik gereği reddet
+        return false;
+      }
+    }
+
+    await _storage.setLastAuthPassword(password);
+    _userProfile = profile;
+    await _storage.saveUserProfile(profile);
+    notifyListeners();
+    syncCloudUserData();
+    return true;
+  }
+
+  /// Şifre sıfırlama bağlantısı gönderir
+  Future<String?> sendPasswordResetEmail(String email) {
+    return _firebaseService.sendPasswordResetEmail(email);
   }
 
   /// Apple veya Google ile doğrudan giriş yapma (Eğer kayıtlıysa)
