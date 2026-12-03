@@ -643,25 +643,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             const SizedBox(height: 14),
 
-            // 🏫 OKUL VE SINIF SEÇİMİ
-            const Text('Okuduğun Okul / Kurum', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _regSchoolController,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                hintText: 'Örn: Atatürk Anadolu Lisesi',
-                prefixIcon: Icon(Icons.school_outlined),
-              ),
-              validator: (v) {
-                if (!isTeacher && (v == null || v.trim().isEmpty)) {
-                  return 'Lütfen okul adını yazın';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-
+            // 🏫 SINIF VE OKUL SEÇİMİ
             const Text('Kaçıncı Sınıfsın?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
@@ -682,6 +664,27 @@ class _AuthScreenState extends State<AuthScreen> {
                 );
               }).toList(),
             ),
+            if (GradeLevels.requiresSchool(_selectedGradeLevel)) ...[
+              const SizedBox(height: 14),
+              const Text('Okuduğun Okul', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _regSchoolController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  hintText: 'Örn: Atatürk Anadolu Lisesi',
+                  prefixIcon: Icon(Icons.school_outlined),
+                ),
+                validator: (v) {
+                  if (!isTeacher &&
+                      GradeLevels.requiresSchool(_selectedGradeLevel) &&
+                      (v == null || v.trim().isEmpty)) {
+                    return 'Lütfen okul adını yazın';
+                  }
+                  return null;
+                },
+              ),
+            ],
             const SizedBox(height: 14),
 
             // 🎯 HEDEF BÖLÜM / PROGRAM SEÇİMİ

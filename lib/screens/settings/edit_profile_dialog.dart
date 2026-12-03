@@ -387,19 +387,8 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                 ),
                 const SizedBox(height: 16),
 
-                // OKUL VE SINIF BİLGİSİ
-                const Text('Okuduğun Okul / Kurum', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _schoolNameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    hintText: 'Örn: Atatürk Anadolu Lisesi',
-                    prefixIcon: Icon(Icons.school_outlined),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('Sınıf Düzeyi', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                // SINIF VE OKUL BİLGİSİ
+                const Text('Sınıf / Eğitim Durumu', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -419,6 +408,19 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                     );
                   }).toList(),
                 ),
+                if (GradeLevels.requiresSchool(_selectedGradeLevel)) ...[
+                  const SizedBox(height: 14),
+                  const Text('Okuduğun Okul', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _schoolNameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      hintText: 'Örn: Atatürk Anadolu Lisesi',
+                      prefixIcon: Icon(Icons.school_outlined),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
 
                 // 5. HEDEF BÖLÜM / PROGRAM SEÇİMİ

@@ -782,6 +782,10 @@ void main() {
     expect(GradeLevels.defaultForExam('LGS'), '8. Sınıf');
     expect(GradeLevels.defaultForExam('YKS (Sayısal)'), '12. Sınıf');
     expect(GradeLevels.defaultForExam('KPSS (Genel Yetenek - Kültür)'), 'Üniversite / KPSS');
+    expect(GradeLevels.requiresSchool('12. Sınıf'), true);
+    expect(GradeLevels.requiresSchool('8. Sınıf'), true);
+    expect(GradeLevels.requiresSchool('Mezun'), false);
+    expect(GradeLevels.requiresSchool('Üniversite / KPSS'), false);
 
     final profile = UserProfileModel(
       id: 'stu_school_1',

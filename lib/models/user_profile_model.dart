@@ -464,6 +464,13 @@ class GradeLevels {
     }
     return '12. Sınıf';
   }
+
+  /// Sadece aktif ortaokul/lise sınıfları (8-12. sınıf) için okul adı zorunludur;
+  /// Mezun ve Üniversite / KPSS adaylarından okul adı zorunlu tutulmaz.
+  static bool requiresSchool(String? grade) {
+    if (grade == null || grade.trim().isEmpty) return true;
+    return grade != 'Mezun' && grade != 'Üniversite / KPSS';
+  }
 }
 
 class ExamTypes {

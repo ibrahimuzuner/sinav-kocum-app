@@ -52,8 +52,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final profile = userProvider.userProfile;
     if (profile == null || profile.isTeacher) return;
 
-    final missingSchool = (profile.schoolName ?? '').trim().isEmpty;
     final missingGrade = (profile.gradeLevel ?? '').trim().isEmpty;
+    final needsSchool = GradeLevels.requiresSchool(
+      missingGrade ? GradeLevels.defaultForExam(profile.targetExam) : profile.gradeLevel,
+    );
+    final missingSchool = needsSchool && (profile.schoolName ?? '').trim().isEmpty;
     if (!missingSchool && !missingGrade) return;
 
     final schoolController = TextEditingController(text: profile.schoolName ?? '');
@@ -72,6 +75,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
+            final showSchoolField = GradeLevels.requiresSchool(selectedGrade);
             return AlertDialog(
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
@@ -81,7 +85,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Okul ve Sınıf Bilgilerin',
+                      'Sınav ve Sınıf Bilgilerin',
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -93,7 +97,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Çalışmaya başlamadan önce hedef sınavını, okulunu ve sınıfını seç.',
+                      showSchoolField
+                          ? 'Çalışmaya başlamadan önce hedef sınavını, sınıfını ve okulunu seç.'
+                          : 'Çalışmaya başlamadan önce hedef sınavını ve eğitim durumunu seç.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: isDark ? Colors.white70 : const Color(0xFF64748B),
@@ -121,18 +127,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       },
                     ),
                     const SizedBox(height: 12),
-                    const Text('Okuduğun Okul / Kurum *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: schoolController,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        hintText: 'Örn: Atatürk Anadolu Lisesi',
-                        prefixIcon: Icon(Icons.school_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text('Kaçıncı Sınıfsın?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const Text('Sınıf / Eğitim Durumu', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -151,6 +146,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         );
                       }).toList(),
                     ),
+                    if (showSchoolField) ...[
+                      const SizedBox(height: 12),
+                      const Text('Okuduğun Okul *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: schoolController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          hintText: 'Örn: Atatürk Anadolu Lisesi',
+                          prefixIcon: Icon(Icons.school_outlined),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -158,10 +166,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 ElevatedButton.icon(
                   onPressed: () async {
                     final school = schoolController.text.trim();
-                    if (school.isEmpty) {
+                    if (showSchoolField && school.isEmpty) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
                         const SnackBar(
-                          content: Text('Lütfen okul veya kurum adını girin.'),
+                          content: Text('Lütfen okuduğun okulun adını gir.'),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );
@@ -169,7 +177,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     }
                     final updated = profile.copyWith(
                       targetExam: selectedExam,
-                      schoolName: school,
+                      schoolName: showSchoolField ? school : (school.isNotEmpty ? school : ''),
                       gradeLevel: selectedGrade,
                     );
                     await userProvider.updateProfile(updated);
