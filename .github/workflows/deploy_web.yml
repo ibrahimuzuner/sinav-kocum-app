@@ -1,16 +1,8 @@
 name: Web Sitesi ve Flutter Web Yayınlama
 
+# NOT: sinavkocun.com GitHub Pages'te barındırılmıyor; bu iş şimdilik sadece elle çalıştırılır.
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
-    paths:
-      - 'web sitesi/**'
-      - 'lib/**'
-      - 'web/**'
-      - 'assets/**'
-      - 'pubspec.yaml'
-      - '.github/workflows/deploy_web.yml'
 
 permissions:
   contents: read

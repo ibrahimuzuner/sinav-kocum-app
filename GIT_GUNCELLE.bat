@@ -9,23 +9,29 @@ echo ===== git status (once) ===== > "%LOG%"
 git status --short >> "%LOG%" 2>&1
 
 echo ===== git add ===== >> "%LOG%"
-git add -- .github/workflows/build_android.yml .github/workflows/build_ios.yml .github/workflows/deploy_web.yml GIT_WEB_GONDER.bat
+git add -- .github/workflows/build_android.yml .github/workflows/build_ios.yml .github/workflows/deploy_web.yml GIT_WEB_GONDER.bat GIT_GUNCELLE.bat >> "%LOG%" 2>&1
 
 echo ===== git commit ===== >> "%LOG%"
+if not exist git_commit_mesaji.txt (
+  echo commit mesaji dosyasi yok >> "%LOG%"
+  goto hata
+)
 git commit -F git_commit_mesaji.txt >> "%LOG%" 2>&1
+if errorlevel 1 goto hata
 
 echo ===== git push ===== >> "%LOG%"
 git push origin main >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo ===== SONUC: HATA ===== >> "%LOG%"
-  echo.
-  echo  HATA OLDU. Claude'a "bitti" yazman yeterli.
-) else (
-  echo ===== SONUC: BASARILI ===== >> "%LOG%"
-  del git_commit_mesaji.txt >nul 2>&1
-  echo.
-  echo  BASARILI! Degisiklikler GitHub'a gonderildi.
-)
+if errorlevel 1 goto hata
+echo ===== SONUC: BASARILI ===== >> "%LOG%"
+del git_commit_mesaji.txt >nul 2>&1
+echo.
+echo  BASARILI! Degisiklikler GitHub'a gonderildi.
+goto son
+:hata
+echo ===== SONUC: HATA ===== >> "%LOG%"
+echo.
+echo  HATA OLDU. Claude'a "bitti" yazman yeterli.
+:son
 echo ===== git status (sonra) ===== >> "%LOG%"
 git status --short >> "%LOG%" 2>&1
 git log -1 --oneline >> "%LOG%" 2>&1

@@ -1,9 +1,7 @@
 name: iOS IPA Derleme
 
 on:
-  workflow_dispatch: # GitHub arayüzünden tek tıkla başlatma
-  push:
-    branches: [ main, master ]
+  workflow_dispatch: # Sadece elle başlatılır (macOS dakikaları pahalı)
 
 jobs:
   build-ios:
