@@ -899,3 +899,23 @@ img {
     max-width: 320px;
   }
 }
+
+/* Android / Google Play İndir Butonu */
+.btn-android {
+  background: #0F172A;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+}
+
+.btn-android:hover {
+  background: #1E293B;
+  color: #FFFFFF;
+}
+
+.btn-android svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: #3DDC84;
+}
