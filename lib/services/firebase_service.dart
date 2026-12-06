@@ -43,6 +43,38 @@ class AppFirebaseService {
 
   FirebaseFirestore? _firestore;
 
+  /// Kod karşılaştırması için Türkçe karakter ve boşluk/tire farklarını temizler
+  static String normalizeMatchCode(String raw) {
+    final upper = raw
+        .trim()
+        .replaceAll('ı', 'I')
+        .replaceAll('i', 'I')
+        .replaceAll('İ', 'I')
+        .toUpperCase();
+    // Boşluk, görünmez boşluk, alt tire vb. kaldır; tireyi standart tut
+    final compact = upper.replaceAll(RegExp(r'[\s_\u200B-\u200D\uFEFF]+'), '');
+    return compact;
+  }
+
+  /// Verilen ham kod ve önek ("KRM" veya "KOC") için olası arama adaylarını üretir
+  static List<String> buildCodeCandidates(String raw, String prefix) {
+    final normalized = normalizeMatchCode(raw);
+    if (normalized.isEmpty) return [];
+
+    final cleanPrefix = prefix.toUpperCase();
+    final alnumOnly = normalized.replaceAll('-', '');
+    final candidates = <String>{normalized};
+
+    if (alnumOnly.startsWith(cleanPrefix) && alnumOnly.length > cleanPrefix.length) {
+      final suffix = alnumOnly.substring(cleanPrefix.length);
+      candidates.add('$cleanPrefix-$suffix');
+      candidates.add('$cleanPrefix$suffix');
+    } else if (RegExp(r'^[A-Z0-9]+$').hasMatch(alnumOnly) && !alnumOnly.startsWith(cleanPrefix)) {
+      candidates.add('$cleanPrefix-$alnumOnly');
+    }
+    return candidates.toList();
+  }
+
   /// Firebase başlatma kontrolü
   Future<void> init() async {
     try {
@@ -324,7 +356,11 @@ class AppFirebaseService {
       try {
         final snap = await _firestore!.collection('users').get();
         for (final doc in snap.docs) {
-          users.add(UserProfileModel.fromJson(doc.data()));
+          try {
+            users.add(UserProfileModel.fromJson(doc.data()));
+          } catch (e) {
+            debugPrint('fetchAllUsers doc parse hatası (${doc.id}): $e');
+          }
         }
         if (users.isNotEmpty) {
           users.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -343,8 +379,12 @@ class AppFirebaseService {
         final docs = data['documents'] as List? ?? [];
         for (final doc in docs) {
           if (doc is Map && doc.containsKey('fields')) {
-            final flat = _flattenFirestoreFields(doc['fields'] as Map<String, dynamic>);
-            users.add(UserProfileModel.fromJson(flat));
+            try {
+              final flat = _flattenFirestoreFields(doc['fields'] as Map<String, dynamic>);
+              users.add(UserProfileModel.fromJson(flat));
+            } catch (e) {
+              debugPrint('fetchAllUsers REST doc parse hatası: $e');
+            }
           }
         }
       }
@@ -358,18 +398,24 @@ class AppFirebaseService {
 
   /// Koç Kodu ile Öğretmeni bulur
   Future<UserProfileModel?> findTeacherByCode(String code) async {
-    final cleanCode = code.trim().toUpperCase();
-    if (cleanCode.isEmpty) return null;
+    final candidates = buildCodeCandidates(code, 'KOC');
+    if (candidates.isEmpty) return null;
+    final normalizedTargets = candidates.map((c) => c.replaceAll('-', '')).toSet();
 
     if (_isInitialized && _firestore != null) {
       try {
         final snap = await _firestore!
             .collection('users')
-            .where('teacherCode', isEqualTo: cleanCode)
-            .limit(1)
+            .where('teacherCode', whereIn: candidates.take(10).toList())
+            .limit(5)
             .get();
-        if (snap.docs.isNotEmpty) {
-          return UserProfileModel.fromJson(snap.docs.first.data());
+        for (final doc in snap.docs) {
+          try {
+            final u = UserProfileModel.fromJson(doc.data());
+            if (u.isTeacher) return u;
+          } catch (e) {
+            debugPrint('findTeacherByCode doc parse hatası (${doc.id}): $e');
+          }
         }
       } catch (e) {
         debugPrint('findTeacherByCode SDK hatası: $e');
@@ -378,7 +424,9 @@ class AppFirebaseService {
 
     final allUsers = await fetchAllUsers();
     for (final u in allUsers) {
-      if (u.isTeacher && (u.teacherCode ?? '').trim().toUpperCase() == cleanCode) {
+      if (!u.isTeacher) continue;
+      final tc = normalizeMatchCode(u.teacherCode ?? '').replaceAll('-', '');
+      if (tc.isNotEmpty && normalizedTargets.contains(tc)) {
         return u;
       }
     }
@@ -1545,7 +1593,11 @@ class AppFirebaseService {
       try {
         final snap = await _firestore!.collection('institutions').get();
         for (final doc in snap.docs) {
-          list.add(InstitutionModel.fromJson(doc.data(), docId: doc.id));
+          try {
+            list.add(InstitutionModel.fromJson(doc.data(), docId: doc.id));
+          } catch (e) {
+            debugPrint('fetchAllInstitutions doc parse hatası (${doc.id}): $e');
+          }
         }
         if (list.isNotEmpty) {
           list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -1557,17 +1609,21 @@ class AppFirebaseService {
     }
 
     try {
-      final uri = Uri.parse('$_restBaseUrl/institutions?pageSize=100&key=$_apiKey');
+      final uri = Uri.parse('$_restBaseUrl/institutions?pageSize=200&key=$_apiKey');
       final resp = await http.get(uri);
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final docs = data['documents'] as List? ?? [];
         for (final doc in docs) {
           if (doc is Map && doc.containsKey('fields')) {
-            final flat = _flattenFirestoreFields(doc['fields'] as Map<String, dynamic>);
-            final docName = doc['name'] as String? ?? '';
-            final docId = docName.split('/').last;
-            list.add(InstitutionModel.fromJson(flat, docId: docId));
+            try {
+              final flat = _flattenFirestoreFields(doc['fields'] as Map<String, dynamic>);
+              final docName = doc['name'] as String? ?? '';
+              final docId = docName.split('/').last;
+              list.add(InstitutionModel.fromJson(flat, docId: docId));
+            } catch (e) {
+              debugPrint('fetchAllInstitutions REST doc parse hatası: $e');
+            }
           }
         }
       }
@@ -1609,11 +1665,32 @@ class AppFirebaseService {
 
   /// Kurum Katılım Koduna (`code`) göre kurumu bulur
   Future<InstitutionModel?> fetchInstitutionByCode(String code) async {
-    final cleanCode = code.trim().toUpperCase();
-    if (cleanCode.isEmpty) return null;
+    final candidates = buildCodeCandidates(code, 'KRM');
+    if (candidates.isEmpty) return null;
+    final normalizedTargets = candidates.map((c) => c.replaceAll('-', '')).toSet();
+
+    if (_isInitialized && _firestore != null) {
+      try {
+        final snap = await _firestore!
+            .collection('institutions')
+            .where('code', whereIn: candidates.take(10).toList())
+            .limit(1)
+            .get();
+        if (snap.docs.isNotEmpty) {
+          return InstitutionModel.fromJson(
+            snap.docs.first.data(),
+            docId: snap.docs.first.id,
+          );
+        }
+      } catch (e) {
+        debugPrint('fetchInstitutionByCode SDK hatası: $e');
+      }
+    }
+
     final all = await fetchAllInstitutions();
     for (final inst in all) {
-      if (inst.code.trim().toUpperCase() == cleanCode) {
+      final instCode = normalizeMatchCode(inst.code).replaceAll('-', '');
+      if (instCode.isNotEmpty && normalizedTargets.contains(instCode)) {
         return inst;
       }
     }

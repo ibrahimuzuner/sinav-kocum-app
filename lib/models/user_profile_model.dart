@@ -309,58 +309,65 @@ class UserProfileModel {
     };
   }
 
+  static DateTime? _parseFlexibleDate(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    try {
+      final dynamic converted = (value as dynamic).toDate();
+      if (converted is DateTime) return converted;
+    } catch (_) {}
+    if (value is Map && value['seconds'] is num) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        (value['seconds'] as num).toInt() * 1000,
+      );
+    }
+    return null;
+  }
+
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
-    final created = json['createdAt'] != null
-        ? (DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now())
-        : DateTime.now();
+    final created = _parseFlexibleDate(json['createdAt']) ?? DateTime.now();
 
     return UserProfileModel(
-      id: json['id'] as String? ?? '',
-      firstName: json['firstName'] as String? ?? '',
-      lastName: json['lastName'] as String? ?? '',
-      email: json['email'] as String? ?? '',
-      birthDate: json['birthDate'] != null
-          ? (DateTime.tryParse(json['birthDate'] as String) ?? DateTime(2006, 1, 1))
-          : DateTime(2006, 1, 1),
-      targetExam: json['targetExam'] as String? ?? 'YKS (Sayısal)',
+      id: json['id']?.toString() ?? '',
+      firstName: json['firstName']?.toString() ?? '',
+      lastName: json['lastName']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      birthDate: _parseFlexibleDate(json['birthDate']) ?? DateTime(2006, 1, 1),
+      targetExam: json['targetExam']?.toString() ?? 'YKS (Sayısal)',
       dailyTargetHours: (json['dailyTargetHours'] as num?)?.toInt() ?? 3,
-      targetDepartment: json['targetDepartment'] as String? ?? 'Genel Başarı Hedefi',
+      targetDepartment: json['targetDepartment']?.toString() ?? 'Genel Başarı Hedefi',
       targetScore: (json['targetScore'] as num?)?.toDouble() ?? 400.0,
       targetNet: (json['targetNet'] as num?)?.toDouble() ?? 75.0,
       createdAt: created,
       isPremium: json['isPremium'] as bool? ?? false,
-      membershipPlan: json['membershipPlan'] as String? ?? '2 Ay Hediye Deneme',
+      membershipPlan: json['membershipPlan']?.toString() ?? '2 Ay Hediye Deneme',
       isEmailVerified: json['isEmailVerified'] as bool? ?? false,
-      coachNote: json['coachNote'] as String?,
-      coachNoteUpdatedAt: json['coachNoteUpdatedAt'] != null
-          ? DateTime.tryParse(json['coachNoteUpdatedAt'] as String)
-          : null,
-      role: json['role'] as String? ?? 'student',
-      teacherCode: json['teacherCode'] as String?,
-      teacherId: json['teacherId'] as String?,
-      teacherName: json['teacherName'] as String?,
-      teacherEmail: json['teacherEmail'] as String?,
-      trialEndsAt: json['trialEndsAt'] != null
-          ? DateTime.tryParse(json['trialEndsAt'] as String)
-          : created.add(const Duration(days: 60)),
-      premiumExpiresAt: json['premiumExpiresAt'] != null
-          ? DateTime.tryParse(json['premiumExpiresAt'] as String)
-          : null,
-      studyStatsJson: json['studyStatsJson'] as String?,
-      assignmentsJson: json['assignmentsJson'] as String?,
-      messagesJson: json['messagesJson'] as String?,
-      mockExamsJson: json['mockExamsJson'] as String?,
-      questionLogsJson: json['questionLogsJson'] as String?,
-      studySessionsJson: json['studySessionsJson'] as String?,
-      scheduleItemsJson: json['scheduleItemsJson'] as String?,
-      institutionId: json['institutionId'] as String?,
-      institutionName: json['institutionName'] as String?,
-      institutionRole: json['institutionRole'] as String?,
-      institutionStatus: json['institutionStatus'] as String?,
-      institutionLogoBase64: json['institutionLogoBase64'] as String?,
-      schoolName: json['schoolName'] as String?,
-      gradeLevel: json['gradeLevel'] as String?,
-      passwordHash: json['passwordHash'] as String?,
+      coachNote: json['coachNote']?.toString(),
+      coachNoteUpdatedAt: _parseFlexibleDate(json['coachNoteUpdatedAt']),
+      role: json['role']?.toString() ?? 'student',
+      teacherCode: json['teacherCode']?.toString(),
+      teacherId: json['teacherId']?.toString(),
+      teacherName: json['teacherName']?.toString(),
+      teacherEmail: json['teacherEmail']?.toString(),
+      trialEndsAt: _parseFlexibleDate(json['trialEndsAt']) ?? created.add(const Duration(days: 60)),
+      premiumExpiresAt: _parseFlexibleDate(json['premiumExpiresAt']),
+      studyStatsJson: json['studyStatsJson']?.toString(),
+      assignmentsJson: json['assignmentsJson']?.toString(),
+      messagesJson: json['messagesJson']?.toString(),
+      mockExamsJson: json['mockExamsJson']?.toString(),
+      questionLogsJson: json['questionLogsJson']?.toString(),
+      studySessionsJson: json['studySessionsJson']?.toString(),
+      scheduleItemsJson: json['scheduleItemsJson']?.toString(),
+      institutionId: json['institutionId']?.toString(),
+      institutionName: json['institutionName']?.toString(),
+      institutionRole: json['institutionRole']?.toString(),
+      institutionStatus: json['institutionStatus']?.toString(),
+      institutionLogoBase64: json['institutionLogoBase64']?.toString(),
+      schoolName: json['schoolName']?.toString(),
+      gradeLevel: json['gradeLevel']?.toString(),
+      passwordHash: json['passwordHash']?.toString(),
     );
   }
 

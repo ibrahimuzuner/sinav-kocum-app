@@ -122,6 +122,17 @@ void _initServicesAsync() async {
           storageBucket: 'sinavkocum-2e212.firebasestorage.app',
         ),
       ).timeout(const Duration(seconds: 4));
+    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: 'AIzaSyB0gbVTJWYKLFQBUQWgbalCqg4qV1azOUE',
+          appId: '1:104704232110:ios:a1abfd662ed07a3a113b3f',
+          messagingSenderId: '104704232110',
+          projectId: 'sinavkocum-2e212',
+          storageBucket: 'sinavkocum-2e212.firebasestorage.app',
+          iosBundleId: 'com.sinavtakip.app.examTracker',
+        ),
+      ).timeout(const Duration(seconds: 4));
     } else {
       await Firebase.initializeApp(
         options: const FirebaseOptions(

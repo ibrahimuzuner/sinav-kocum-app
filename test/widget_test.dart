@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:exam_tracker/models/assignment_model.dart';
 import 'package:exam_tracker/models/coach_message_model.dart';
+import 'package:exam_tracker/models/institution_model.dart';
 import 'package:exam_tracker/models/question_log_model.dart';
 import 'package:exam_tracker/models/mock_exam_model.dart';
 import 'package:exam_tracker/models/schedule_item_model.dart';
 import 'package:exam_tracker/models/student_study_stats_model.dart';
 import 'package:exam_tracker/models/user_profile_model.dart';
 import 'package:exam_tracker/services/predefined_data.dart';
+import 'package:exam_tracker/services/firebase_service.dart';
 import 'package:exam_tracker/services/target_departments_data.dart';
 import 'package:exam_tracker/services/smart_scheduler_service.dart';
 import 'package:exam_tracker/services/pdf_exam_parser_service.dart';
@@ -822,5 +824,45 @@ void main() {
     expect(hash1, hash2);
     expect(hash1 == wrongHash, false);
     expect(hash1.length, 64);
+  });
+
+  test('AppFirebaseService normalizes KRM/KOC codes across spaces, case, and prefix omission', () {
+    expect(AppFirebaseService.normalizeMatchCode(' krm - 630796 '), 'KRM-630796');
+    expect(AppFirebaseService.normalizeMatchCode('koç'), 'KOÇ');
+    expect(AppFirebaseService.buildCodeCandidates('630796', 'KRM'), containsAll(['630796', 'KRM-630796']));
+    expect(AppFirebaseService.buildCodeCandidates('krm 630796', 'KRM'), containsAll(['KRM-630796', 'KRM630796']));
+    expect(AppFirebaseService.buildCodeCandidates('3121', 'KOC'), containsAll(['3121', 'KOC-3121']));
+    expect(AppFirebaseService.buildCodeCandidates('koc-3121', 'KOC'), containsAll(['KOC-3121', 'KOC3121']));
+  });
+
+  test('InstitutionModel and UserProfileModel safely parse Map/int timestamps without throwing', () {
+    final inst = InstitutionModel.fromJson({
+      'name': 'Test Kurum',
+      'code': 'KRM-630796',
+      'ownerCoachId': 'coach-1',
+      'status': 'approved',
+      'createdAt': {'seconds': 1765000000},
+      'approvedAt': 1765000500000,
+    }, docId: 'inst-1');
+
+    expect(inst.id, 'inst-1');
+    expect(inst.code, 'KRM-630796');
+    expect(inst.isApproved, true);
+    expect(inst.approvedAt, isNotNull);
+
+    final user = UserProfileModel.fromJson({
+      'id': 'u-1',
+      'firstName': 'Serap',
+      'lastName': 'Hocam',
+      'email': 'serap@test.com',
+      'role': 'teacher',
+      'teacherCode': 'KOC-3121',
+      'createdAt': {'seconds': 1765000000},
+      'birthDate': 600000000000,
+    });
+
+    expect(user.id, 'u-1');
+    expect(user.isTeacher, true);
+    expect(user.teacherCode, 'KOC-3121');
   });
 }

@@ -191,6 +191,8 @@ class InstitutionModals {
               TextField(
                 controller: codeCtrl,
                 textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                enableSuggestions: false,
                 autofocus: true,
                 decoration: const InputDecoration(
                   labelText: 'Kurum Katılım Kodu',

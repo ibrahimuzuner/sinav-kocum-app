@@ -73,10 +73,26 @@ class InstitutionModel {
     };
   }
 
+  static DateTime? _parseFlexibleDate(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    // Firestore Timestamp veya toDate() destekleyen nesneler için güvenli dönüşüm
+    try {
+      final dynamic converted = (value as dynamic).toDate();
+      if (converted is DateTime) return converted;
+    } catch (_) {}
+    if (value is Map && value['seconds'] is num) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        (value['seconds'] as num).toInt() * 1000,
+      );
+    }
+    return null;
+  }
+
   factory InstitutionModel.fromJson(Map<String, dynamic> json, {String? docId}) {
-    final created = json['createdAt'] != null
-        ? (DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now())
-        : DateTime.now();
+    final created = _parseFlexibleDate(json['createdAt']) ?? DateTime.now();
 
     List<String> parseStringList(dynamic value) {
       if (value is List) {
@@ -86,25 +102,23 @@ class InstitutionModel {
     }
 
     return InstitutionModel(
-      id: docId ?? (json['id'] as String? ?? ''),
-      name: json['name'] as String? ?? 'Kurum Adı',
-      code: json['code'] as String? ?? '',
-      ownerCoachId: json['ownerCoachId'] as String? ?? '',
-      ownerCoachName: json['ownerCoachName'] as String? ?? '',
-      ownerCoachEmail: json['ownerCoachEmail'] as String? ?? '',
-      status: json['status'] as String? ?? 'pending',
-      logoBase64: json['logoBase64'] as String?,
-      city: json['city'] as String?,
-      phone: json['phone'] as String?,
-      description: json['description'] as String?,
+      id: docId ?? (json['id']?.toString() ?? ''),
+      name: json['name']?.toString() ?? 'Kurum Adı',
+      code: json['code']?.toString() ?? '',
+      ownerCoachId: json['ownerCoachId']?.toString() ?? '',
+      ownerCoachName: json['ownerCoachName']?.toString() ?? '',
+      ownerCoachEmail: json['ownerCoachEmail']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'pending',
+      logoBase64: json['logoBase64']?.toString(),
+      city: json['city']?.toString(),
+      phone: json['phone']?.toString(),
+      description: json['description']?.toString(),
       createdAt: created,
-      approvedAt: json['approvedAt'] != null
-          ? DateTime.tryParse(json['approvedAt'] as String)
-          : null,
+      approvedAt: _parseFlexibleDate(json['approvedAt']),
       coachIds: parseStringList(json['coachIds']),
       pendingCoachIds: parseStringList(json['pendingCoachIds']),
       studentIds: parseStringList(json['studentIds']),
-      adminNote: json['adminNote'] as String?,
+      adminNote: json['adminNote']?.toString(),
     );
   }
 
