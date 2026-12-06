@@ -2,6 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import 'firebase_service.dart';
+
+/// Firebase tarafından doğrulanmış sosyal hesap bilgisi.
+/// [email] Google/Apple'ın kendisi tarafından onaylanmış adrestir;
+/// kullanıcı tarafından elle yazılmaz.
 class SocialAuthAccount {
   final String email;
   final String? displayName;
@@ -9,36 +14,75 @@ class SocialAuthAccount {
   final String? id;
   final bool isGoogle;
 
+  /// Firebase Authentication kullanıcı kimliği (uid)
+  final String? firebaseUid;
+
+  /// Firebase ID token (Firestore isteklerinde kimlik doğrulama için)
+  final String? firebaseIdToken;
+
+  /// Firebase refresh token
+  final String? firebaseRefreshToken;
+
   const SocialAuthAccount({
     required this.email,
     this.displayName,
     this.photoUrl,
     this.id,
     required this.isGoogle,
+    this.firebaseUid,
+    this.firebaseIdToken,
+    this.firebaseRefreshToken,
   });
 }
 
-/// Google ve Apple ile yerel (native) hesap çekme servisi
+/// Sosyal giriş sırasında kullanıcıya gösterilecek anlaşılır hata
+class SocialAuthException implements Exception {
+  final String message;
+  const SocialAuthException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Google ve Apple ile giriş servisi.
+///
+/// Akış: Telefondaki Google hesabı seçilir -> Google'dan ID token alınır ->
+/// token Firebase Authentication'a gönderilip doğrulanır -> doğrulanmış e-posta döner.
 class SocialAuthService {
+  /// Firebase Console > Authentication > Google > Web SDK configuration
+  /// bölümündeki "Web client ID". Android'de ID token alabilmek için gerekli.
+  static const String googleWebClientId =
+      '104704232110-ld0prcc3bn4t8tgisqvta2boamok4ajf.apps.googleusercontent.com';
+
+  /// Apple ile giriş şimdilik kapalı (App Store onayı ve Apple Developer
+  /// ayarları tamamlanınca true yapılacak).
+  static const bool appleSignInEnabled = false;
+
+  /// Google ile giriş şu an yalnızca Android uygulamasında destekleniyor.
+  /// iOS için Firebase'e iOS uygulaması eklenip GoogleService-Info.plist
+  /// yenilenmeli; web için ayrı bir akış gerekiyor.
+  static bool get googleSignInSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   static bool _initialized = false;
 
   static Future<void> _ensureInitialized() async {
-    if (!_initialized) {
-      try {
-        await GoogleSignIn.instance.initialize();
-      } catch (e) {
-        debugPrint('GoogleSignIn.initialize: $e');
-      }
-      _initialized = true;
-    }
+    if (_initialized) return;
+    await GoogleSignIn.instance.initialize(serverClientId: googleWebClientId);
+    _initialized = true;
   }
 
-  /// Telefondaki açık Google hesabını doğrudan çeker
+  /// Telefondaki Google hesabıyla giriş yapar ve Firebase ile doğrular.
+  /// Kullanıcı iptal ederse null döner.
   static Future<SocialAuthAccount?> signInWithGoogle() async {
+    if (!googleSignInSupported) {
+      throw const SocialAuthException('Google ile giriş bu cihazda henüz desteklenmiyor.');
+    }
+
     try {
       await _ensureInitialized();
 
-      // Önceki oturumu temizle
+      // Her seferinde hesap seçtirmek için önceki oturumu temizle
       try {
         await GoogleSignIn.instance.signOut();
       } catch (_) {}
@@ -47,32 +91,64 @@ class SocialAuthService {
         scopeHint: const ['email', 'profile'],
       );
 
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw const SocialAuthException('Google kimlik bilgisi alınamadı. Lütfen tekrar deneyin.');
+      }
+
+      final result = await AppFirebaseService().signInWithIdpToken(
+        providerId: 'google.com',
+        idToken: idToken,
+      );
+
+      if (result == null || result.email.isEmpty) {
+        throw const SocialAuthException(
+          'Google hesabı doğrulanamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+        );
+      }
+
       return SocialAuthAccount(
-        email: account.email.trim().toLowerCase(),
-        displayName: account.displayName,
+        email: result.email.trim().toLowerCase(),
+        displayName: result.displayName ?? account.displayName,
         photoUrl: account.photoUrl,
         id: account.id,
         isGoogle: true,
+        firebaseUid: result.localId,
+        firebaseIdToken: result.idToken,
+        firebaseRefreshToken: result.refreshToken,
       );
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
         debugPrint('Kullanıcı Google girişini iptal etti.');
         return null;
       }
       debugPrint('GoogleSignInException: ${e.code} - ${e.description}');
-      rethrow;
-    } catch (e) {
-      debugPrint('SocialAuthService: Google Sign-In native hatası: $e');
-      rethrow;
+      if (e.code == GoogleSignInExceptionCode.clientConfigurationError ||
+          e.code == GoogleSignInExceptionCode.providerConfigurationError) {
+        throw const SocialAuthException(
+          'Google girişi yapılandırma hatası. Lütfen daha sonra tekrar deneyin.',
+        );
+      }
+      throw const SocialAuthException('Google ile giriş yapılamadı. Lütfen tekrar deneyin.');
     }
   }
 
-  /// iOS telefondaki Apple Kimliğini doğrudan çeker
+  /// Apple Kimliği ile giriş. [appleSignInEnabled] false iken kullanılmaz.
+  ///
+  /// NOT: Etkinleştirmeden önce Apple'dan gelen identityToken da Firebase'e
+  /// (providerId: 'apple.com') gönderilerek doğrulanmalı. Apple e-postayı
+  /// yalnızca ilk girişte verir; sonraki girişlerde e-posta Firebase
+  /// kaydından okunmalıdır, uydurulmamalıdır.
   static Future<SocialAuthAccount?> signInWithApple() async {
+    if (!appleSignInEnabled) {
+      throw const SocialAuthException('Apple ile giriş yakında aktif olacak.');
+    }
+
     try {
       final isAvailable = await SignInWithApple.isAvailable();
       if (!isAvailable) {
-        throw UnsupportedError('Apple ile Giriş bu cihazda desteklenmiyor.');
+        throw const SocialAuthException('Apple ile giriş bu cihazda desteklenmiyor.');
       }
 
       final credential = await SignInWithApple.getAppleIDCredential(
@@ -82,20 +158,32 @@ class SocialAuthService {
         ],
       );
 
+      final identityToken = credential.identityToken;
+      if (identityToken == null || identityToken.isEmpty) {
+        throw const SocialAuthException('Apple kimlik bilgisi alınamadı.');
+      }
+
+      final result = await AppFirebaseService().signInWithIdpToken(
+        providerId: 'apple.com',
+        idToken: identityToken,
+      );
+      if (result == null || result.email.isEmpty) {
+        throw const SocialAuthException('Apple hesabı doğrulanamadı. Lütfen tekrar deneyin.');
+      }
+
       String? displayName;
       if (credential.givenName != null || credential.familyName != null) {
         displayName = '${credential.givenName ?? ""} ${credential.familyName ?? ""}'.trim();
       }
 
-      final email = credential.email != null && credential.email!.isNotEmpty
-          ? credential.email!.trim().toLowerCase()
-          : '${credential.userIdentifier}@privaterelay.appleid.com';
-
       return SocialAuthAccount(
-        email: email,
-        displayName: displayName,
+        email: result.email.trim().toLowerCase(),
+        displayName: displayName ?? result.displayName,
         id: credential.userIdentifier,
         isGoogle: false,
+        firebaseUid: result.localId,
+        firebaseIdToken: result.idToken,
+        firebaseRefreshToken: result.refreshToken,
       );
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) {
@@ -103,10 +191,7 @@ class SocialAuthService {
         return null;
       }
       debugPrint('SignInWithAppleAuthorizationException: ${e.code} - ${e.message}');
-      rethrow;
-    } catch (e) {
-      debugPrint('SocialAuthService: Apple Sign-In native hatası: $e');
-      rethrow;
+      throw const SocialAuthException('Apple ile giriş yapılamadı. Lütfen tekrar deneyin.');
     }
   }
 }

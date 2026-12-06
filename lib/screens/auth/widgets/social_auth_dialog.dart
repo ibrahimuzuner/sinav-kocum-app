@@ -1,82 +1,31 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/user_profile_model.dart';
 import '../../../providers/study_provider.dart';
 import '../../../providers/user_provider.dart';
 import '../../../services/social_auth_service.dart';
-import '../../../utils/email_validator.dart';
 
 class SocialAuthHelper {
-  /// Google veya Apple ile tek tıkla giriş / kayıt sürecini başlatır
+  /// Google veya Apple ile giriş / kayıt sürecini başlatır.
+  ///
+  /// E-posta adresi her zaman Google/Apple tarafından doğrulanmış olarak gelir.
+  /// Doğrulama başarısız olursa kullanıcıdan elle e-posta İSTENMEZ; hata gösterilir.
   static Future<void> startSocialLogin(BuildContext context, {required bool isGoogle}) async {
-    // Web ortamında (Safari/Chrome browser):
-    // Apple ve Google native platform kanalları web tarayıcısında doğrudan hesap seçiciyi tetikleyemediği için
-    // gereksiz bekletme dialogu açmadan doğrudan akıllı 1-tık bağlama modalına yönlendir.
-    if (kIsWeb) {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) => SocialAccountPickerModal(isGoogle: isGoogle),
-      );
-      return;
-    }
-
-    // Mobil yerel uygulamada (Android/iOS Native):
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardTheme.color ?? Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(
-                color: isGoogle ? const Color(0xFFEA4335) : const Color(0xFF4F46E5),
-                strokeWidth: 3,
-              ),
-              const SizedBox(height: 18),
-              Text(
-                isGoogle ? 'Telefondaki Google Hesabı Alınıyor...' : 'Apple Kimliği Doğrulanıyor...',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Lütfen bekleyin, otomatik bağlanıyor...',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    _showLoading(context, isGoogle: isGoogle);
 
     SocialAuthAccount? account;
+    String? errorMessage;
 
     try {
-      if (isGoogle) {
-        account = await SocialAuthService.signInWithGoogle();
-      } else {
-        account = await SocialAuthService.signInWithApple();
-      }
+      account = isGoogle
+          ? await SocialAuthService.signInWithGoogle()
+          : await SocialAuthService.signInWithApple();
+    } on SocialAuthException catch (e) {
+      errorMessage = e.message;
     } catch (e) {
-      debugPrint('Native sosyal giriş hatası / Web fallback devrede: $e');
+      debugPrint('Sosyal giriş hatası: $e');
+      errorMessage = '${isGoogle ? "Google" : "Apple"} ile giriş yapılamadı. Lütfen tekrar deneyin.';
     } finally {
-      // Yükleniyor dialogunu kapat
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
       }
@@ -84,43 +33,20 @@ class SocialAuthHelper {
 
     if (!context.mounted) return;
 
-    // A) Telefondan hesap başarıyla çekildi -> DOĞRUDAN BAĞLAN VE GİR!
-    if (account != null) {
-      await autoConnectAndLogin(
-        context,
-        email: account.email,
-        displayName: account.displayName,
-        isGoogle: isGoogle,
-      );
+    if (errorMessage != null) {
+      _showError(context, errorMessage);
       return;
     }
 
-    // B) Eğer kullanıcı iptal ettiyse veya native desteklenmiyorsa:
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SocialAccountPickerModal(isGoogle: isGoogle),
-    );
-  }
+    // Kullanıcı iptal etti
+    if (account == null) return;
 
-  /// Hesabı doğrudan sisteme bağlar ve oturum açar (Form doldurma YOK)
-  static Future<void> autoConnectAndLogin(
-    BuildContext context, {
-    required String email,
-    String? displayName,
-    required bool isGoogle,
-    String role = 'student',
-    String? targetExam,
-    String? teacherCode,
-    String? teacherBranch,
-  }) async {
-    final cleanEmail = email.trim().toLowerCase();
     final userProvider = Provider.of<UserProvider>(context, listen: false);
     final studyProvider = Provider.of<StudyProvider>(context, listen: false);
 
-    // 1. Kullanıcı zaten kayıtlı mı?
-    final exists = await userProvider.loginWithSocialEmail(cleanEmail);
+    // 1. Kayıtlı kullanıcı -> doğrudan giriş
+    final exists = await userProvider.loginWithSocialEmail(account.email);
+    if (!context.mounted) return;
 
     if (exists && userProvider.userProfile != null) {
       final existing = userProvider.userProfile!;
@@ -131,7 +57,7 @@ class SocialAuthHelper {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Hoş geldin, ${existing.firstName}! ${isGoogle ? "Google" : "Apple"} hesabınla otomatik bağlandın 👋',
+              'Hoş geldin, ${existing.firstName}! ${isGoogle ? "Google" : "Apple"} hesabınla giriş yaptın 👋',
             ),
             behavior: SnackBarBehavior.floating,
             backgroundColor: const Color(0xFF10B981),
@@ -141,14 +67,32 @@ class SocialAuthHelper {
       return;
     }
 
-    // 2. Yeni kullanıcı -> Form doldurtmadan 3 ay ücretsiz denemeyle anında kaydet
+    // 2. Yeni kullanıcı -> rol ve hedef sınav seçtir, sonra kaydet
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SocialRegisterModal(account: account!),
+    );
+  }
+
+  /// Doğrulanmış sosyal hesapla yeni kullanıcı kaydı oluşturur
+  static Future<void> registerNewSocialUser(
+    BuildContext context, {
+    required SocialAuthAccount account,
+    String role = 'student',
+    String? targetExam,
+    String? teacherBranch,
+  }) async {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    final studyProvider = Provider.of<StudyProvider>(context, listen: false);
+
     final examToSave = role == 'teacher' ? 'Öğretmen / Koç' : (targetExam ?? ExamTypes.availableExams.first);
     final newProfile = await userProvider.registerSocialUser(
-      email: cleanEmail,
-      displayName: displayName,
+      email: account.email,
+      displayName: account.displayName,
       role: role,
       targetExam: examToSave,
-      teacherCodeInput: teacherCode,
       targetDepartment: role == 'teacher'
           ? (teacherBranch != null && teacherBranch.isNotEmpty ? teacherBranch : 'Öğretmen / Eğitim Koçu')
           : null,
@@ -161,7 +105,7 @@ class SocialAuthHelper {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Hoş geldin, ${newProfile.firstName}! ${isGoogle ? "Google" : "Apple"} hesabın bağlandı ve 2 aylık hediye üyeliğin başladı 🎓',
+            'Hoş geldin, ${newProfile.firstName}! ${account.isGoogle ? "Google" : "Apple"} hesabın bağlandı ve 2 aylık hediye üyeliğin başladı 🎓',
           ),
           behavior: SnackBarBehavior.floating,
           backgroundColor: const Color(0xFF10B981),
@@ -170,19 +114,77 @@ class SocialAuthHelper {
       );
     }
   }
+
+  static void _showLoading(BuildContext context, {required bool isGoogle}) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardTheme.color ?? Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(
+                  color: isGoogle ? const Color(0xFFEA4335) : const Color(0xFF4F46E5),
+                  strokeWidth: 3,
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  isGoogle ? 'Google hesabı doğrulanıyor...' : 'Apple Kimliği doğrulanıyor...',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Lütfen bekleyin',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static void _showError(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.redAccent,
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
 }
 
-class SocialAccountPickerModal extends StatefulWidget {
-  final bool isGoogle;
+/// Google/Apple ile ilk kez giriş yapan kullanıcıdan yalnızca rol ve hedef
+/// sınav seçimini alır. E-posta düzenlenemez; doğrulanmış hesaptan gelir.
+class SocialRegisterModal extends StatefulWidget {
+  final SocialAuthAccount account;
 
-  const SocialAccountPickerModal({super.key, required this.isGoogle});
+  const SocialRegisterModal({super.key, required this.account});
 
   @override
-  State<SocialAccountPickerModal> createState() => _SocialAccountPickerModalState();
+  State<SocialRegisterModal> createState() => _SocialRegisterModalState();
 }
 
-class _SocialAccountPickerModalState extends State<SocialAccountPickerModal> {
-  final TextEditingController _emailController = TextEditingController();
+class _SocialRegisterModalState extends State<SocialRegisterModal> {
   final TextEditingController _branchController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -190,66 +192,45 @@ class _SocialAccountPickerModalState extends State<SocialAccountPickerModal> {
   String _selectedExam = ExamTypes.availableExams.first;
   bool _isLoading = false;
 
-  @override
-  void initState() {
-    super.initState();
-    final userProvider = Provider.of<UserProvider>(context, listen: false);
-    final lastEmail = userProvider.lastSocialEmail;
-    if (lastEmail != null && lastEmail.isNotEmpty) {
-      _emailController.text = lastEmail;
-    }
-  }
+  bool get _isGoogle => widget.account.isGoogle;
 
   @override
   void dispose() {
-    _emailController.dispose();
     _branchController.dispose();
     super.dispose();
   }
 
-  Future<void> _submitAndLogin(String email) async {
-    final cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail.isEmpty) return;
-
-    if (!EmailValidator.isValid(cleanEmail)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lütfen geçerli ve gerçek bir e-posta adresi girin (örn: ogrenci@gmail.com).'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-      return;
-    }
-
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
-
     try {
-      await SocialAuthHelper.autoConnectAndLogin(
+      await SocialAuthHelper.registerNewSocialUser(
         context,
-        email: cleanEmail,
-        isGoogle: widget.isGoogle,
+        account: widget.account,
         role: _selectedRole,
         targetExam: _selectedRole == 'teacher' ? 'Öğretmen / Koç' : _selectedExam,
         teacherBranch: _selectedRole == 'teacher' ? _branchController.text.trim() : null,
       );
-
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      debugPrint('Sosyal kayıt hatası: $e');
       if (mounted) {
-        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Kayıt tamamlanamadı. Lütfen tekrar deneyin.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final userProvider = Provider.of<UserProvider>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final savedProfiles = userProvider.savedProfiles;
 
     return Container(
       padding: EdgeInsets.only(
@@ -290,7 +271,7 @@ class _SocialAccountPickerModalState extends State<SocialAccountPickerModal> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: widget.isGoogle
+                        color: _isGoogle
                             ? const Color(0xFFEA4335).withValues(alpha: 0.12)
                             : (isDark
                                 ? Colors.white.withValues(alpha: 0.12)
@@ -298,7 +279,7 @@ class _SocialAccountPickerModalState extends State<SocialAccountPickerModal> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Center(
-                        child: widget.isGoogle
+                        child: _isGoogle
                             ? Container(
                                 padding: const EdgeInsets.all(5),
                                 decoration: const BoxDecoration(
@@ -327,13 +308,11 @@ class _SocialAccountPickerModalState extends State<SocialAccountPickerModal> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.isGoogle ? 'Google ile Hızlı Giriş' : 'Apple Kimliği ile Hızlı Giriş',
+                            'Hesabını Tamamla',
                             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                           ),
                           Text(
-                            widget.isGoogle
-                                ? 'Google e-postanızı girerek tek dokunuşla başlayın'
-                                : 'Apple / E-posta adresinizi girerek tek dokunuşla başlayın',
+                            'Sana uygun içerikleri hazırlamamız için birkaç seçim yap',
                             style: TextStyle(
                               fontSize: 12,
                               color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -533,65 +512,52 @@ class _SocialAccountPickerModalState extends State<SocialAccountPickerModal> {
                   const SizedBox(height: 14),
                 ],
 
-                // E-posta Giriş Alanı
-                Text(
-                  widget.isGoogle ? 'Google / Gmail E-Posta Adresiniz' : 'Apple ID / E-Posta Adresiniz',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textCapitalization: TextCapitalization.none,
-                  autocorrect: false,
-                  autofillHints: const [AutofillHints.email, AutofillHints.username],
-                  decoration: InputDecoration(
-                    hintText: widget.isGoogle ? 'ornek@gmail.com' : 'ornek@icloud.com',
-                    prefixIcon: Icon(
-                      widget.isGoogle ? Icons.mail_outline_rounded : Icons.apple_rounded,
-                      color: widget.isGoogle ? const Color(0xFFEA4335) : null,
+                // Doğrulanmış hesap (düzenlenemez)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
                     ),
-                    filled: true,
-                    fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                      ),
-                    ),
-                    suffixIcon: _emailController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                            onPressed: () => setState(() => _emailController.clear()),
-                          )
-                        : null,
                   ),
-                  validator: (val) => EmailValidator.validate(val),
-                  onChanged: (text) => setState(() {}),
-                ),
-                const SizedBox(height: 8),
-
-                // Hızlı Tamamlama Çipleri
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    _buildQuickEmailChip('@gmail.com'),
-                    _buildQuickEmailChip('@icloud.com'),
-                    _buildQuickEmailChip('@hotmail.com'),
-                    _buildQuickEmailChip('@outlook.com'),
-                  ],
+                  child: Row(
+                    children: [
+                      const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _isGoogle ? 'Google hesabın' : 'Apple hesabın',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              ),
+                            ),
+                            Text(
+                              widget.account.email,
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 18),
 
-                // Tek Dokunuşla Başla Butonu
                 SizedBox(
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: _isLoading ? null : () => _submitAndLogin(_emailController.text),
+                    onPressed: _isLoading ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.isGoogle
+                      backgroundColor: _isGoogle
                           ? const Color(0xFFEA4335)
                           : (isDark ? const Color(0xFF4F46E5) : Colors.black),
                       foregroundColor: Colors.white,
@@ -602,117 +568,19 @@ class _SocialAccountPickerModalState extends State<SocialAccountPickerModal> {
                         ? const SizedBox(
                             width: 22,
                             height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                           )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                widget.isGoogle ? Icons.flash_on_rounded : Icons.apple_rounded,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                widget.isGoogle
-                                    ? 'Google ile Giriş Yap 🚀'
-                                    : 'Apple ile Giriş Yap 🚀',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                              ),
-                            ],
+                        : const Text(
+                            'Kaydı Tamamla 🚀',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                           ),
                   ),
                 ),
-
-                // Bu Cihazda Önceden Kayıtlı Hesaplar Varsa Göster
-                if (savedProfiles.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Text(
-                    'Cihazdaki Kayıtlı Profille Devam Et',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...savedProfiles.map((profile) {
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                        leading: CircleAvatar(
-                          backgroundColor: profile.isTeacher ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
-                          radius: 18,
-                          child: Text(
-                            profile.firstName.isNotEmpty ? profile.firstName[0].toUpperCase() : '👤',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          profile.fullName,
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          profile.isTeacher
-                              ? '${profile.teacherSpecialty} • ${profile.email}'
-                              : '${profile.targetExam} • ${profile.email}',
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
-                        ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 14,
-                          color: Color(0xFF4F46E5),
-                        ),
-                        onTap: () => _submitAndLogin(profile.email),
-                      ),
-                    );
-                  }),
-                ],
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildQuickEmailChip(String domain) {
-    return ActionChip(
-      padding: EdgeInsets.zero,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-      label: Text(domain, style: const TextStyle(fontSize: 11)),
-      onPressed: () {
-        final current = _emailController.text.trim();
-        final prefix = current.contains('@') ? current.split('@').first : current;
-        if (prefix.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Lütfen önce e-posta adınızın başını (kullanıcı adınızı) yazın.'),
-              duration: Duration(seconds: 2),
-            ),
-          );
-          return;
-        }
-        _emailController.text = '$prefix$domain';
-        _emailController.selection = TextSelection.fromPosition(
-          TextPosition(offset: _emailController.text.length),
-        );
-        setState(() {});
-      },
     );
   }
 }

@@ -9,29 +9,15 @@
       "client_info": {
         "mobilesdk_app_id": "1:104704232110:android:a1abfd662ed07a3a113b3f",
         "android_client_info": {
-          "package_name": "com.sinavtakip.app.exam_tracker"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyB0gbVTJWYKLFQBUQWgbalCqg4qV1azOUE"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:104704232110:android:a1abfd662ed07a3a113b3f",
-        "android_client_info": {
           "package_name": "com.sinavtakip.app.exam.tracker"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "104704232110-ld0prcc3bn4t8tgisqvta2boamok4ajf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB0gbVTJWYKLFQBUQWgbalCqg4qV1azOUE"
@@ -39,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "104704232110-ld0prcc3bn4t8tgisqvta2boamok4ajf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

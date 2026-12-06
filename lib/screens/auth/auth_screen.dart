@@ -7,6 +7,7 @@ import '../../providers/user_provider.dart';
 import '../../services/target_departments_data.dart';
 import '../../utils/email_validator.dart';
 import '../../utils/formatters.dart';
+import '../../services/social_auth_service.dart';
 import 'widgets/social_auth_dialog.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -270,11 +271,13 @@ class _AuthScreenState extends State<AuthScreen> {
               const SizedBox(height: 24),
 
               // SOSYAL GİRİŞ BUTONLARI (APPLE & GOOGLE)
-              _buildSocialDivider(),
-              const SizedBox(height: 20),
-
-              _buildSocialButtons(context, isDark),
-              const SizedBox(height: 20),
+              // Yalnızca gerçekten çalışan platformlarda gösterilir
+              if (SocialAuthService.googleSignInSupported || SocialAuthService.appleSignInEnabled) ...[
+                _buildSocialDivider(),
+                const SizedBox(height: 20),
+                _buildSocialButtons(context, isDark),
+                const SizedBox(height: 20),
+              ],
             ],
           ),
         ),
@@ -1190,6 +1193,7 @@ class _AuthScreenState extends State<AuthScreen> {
     return Column(
       children: [
         // APPLE İLE GİRİŞ YAP BUTONU
+        if (SocialAuthService.appleSignInEnabled) ...[
         SizedBox(
           width: double.infinity,
           height: 50,
@@ -1214,8 +1218,10 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        ],
 
         // GOOGLE İLE GİRİŞ YAP BUTONU
+        if (SocialAuthService.googleSignInSupported)
         SizedBox(
           width: double.infinity,
           height: 50,

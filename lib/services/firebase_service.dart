@@ -28,6 +28,25 @@ enum AuthVerifyResult {
   networkError,
 }
 
+/// Firebase Authentication sosyal giriş (signInWithIdp) sonucu
+class IdpSignInResult {
+  final String email;
+  final String localId;
+  final String idToken;
+  final String refreshToken;
+  final String? displayName;
+  final bool isNewUser;
+
+  const IdpSignInResult({
+    required this.email,
+    required this.localId,
+    required this.idToken,
+    required this.refreshToken,
+    this.displayName,
+    this.isNewUser = false,
+  });
+}
+
 class AppFirebaseService {
   static final AppFirebaseService _instance = AppFirebaseService._internal();
   factory AppFirebaseService() => _instance;
@@ -1127,6 +1146,52 @@ class AppFirebaseService {
     } catch (e) {
       debugPrint('verifyPasswordWithFirebaseAuth hatası: $e');
       return AuthVerifyResult.networkError;
+    }
+  }
+
+  /// Google / Apple ID token'ını Firebase Authentication ile doğrular.
+  /// Başarılıysa sağlayıcının onayladığı e-posta ve Firebase oturum bilgileri döner.
+  Future<IdpSignInResult?> signInWithIdpToken({
+    required String providerId,
+    required String idToken,
+  }) async {
+    try {
+      final uri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$_apiKey');
+      final resp = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'postBody': 'id_token=${Uri.encodeQueryComponent(idToken)}&providerId=$providerId',
+          'requestUri': 'http://localhost',
+          'returnIdpCredential': true,
+          'returnSecureToken': true,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (resp.statusCode != 200 || data['idToken'] == null) {
+        debugPrint('signInWithIdp hatası: ${data['error']?['message']}');
+        return null;
+      }
+
+      final email = (data['email'] ?? '').toString().trim().toLowerCase();
+      // Sağlayıcının onaylamadığı e-posta ile hesaba bağlanma
+      if (email.isEmpty || data['emailVerified'] == false) {
+        debugPrint('signInWithIdp: e-posta doğrulanmamış veya boş');
+        return null;
+      }
+
+      return IdpSignInResult(
+        email: email,
+        localId: (data['localId'] ?? '').toString(),
+        idToken: data['idToken'].toString(),
+        refreshToken: (data['refreshToken'] ?? '').toString(),
+        displayName: data['displayName']?.toString(),
+        isNewUser: data['isNewUser'] == true,
+      );
+    } catch (e) {
+      debugPrint('signInWithIdpToken hatası: $e');
+      return null;
     }
   }
 
