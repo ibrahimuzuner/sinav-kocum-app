@@ -1,0 +1,35 @@
+workflows:
+  ios-release:
+    name: Sınav Koçun iOS App Store Yayını
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: SinavKocunCI
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.sinavtakip.app.examTracker
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Paketleri yükle
+        script: flutter pub get
+      - name: CocoaPods bağımlılıklarını kur
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Code signing profillerini uygula
+        script: xcode-project use-profiles
+      - name: İmzalı iOS IPA derle
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
