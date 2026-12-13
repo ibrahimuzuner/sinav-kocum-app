@@ -8,7 +8,7 @@ workflows:
     environment:
       groups:
         - app_store_connect_vars
-      flutter: stable
+      flutter: 3.29.3
       xcode: latest
       cocoapods: default
     scripts:
