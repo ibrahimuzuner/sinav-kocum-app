@@ -185,7 +185,7 @@ class AppFirebaseService {
       if (profile.institutionLogoBase64 != null) 'institutionLogoBase64': profile.institutionLogoBase64,
       if (profile.schoolName != null) 'schoolName': profile.schoolName,
       if (profile.gradeLevel != null) 'gradeLevel': profile.gradeLevel,
-      if (profile.passwordHash != null) 'passwordHash': profile.passwordHash,
+      // passwordHash buluta YÜKLENMEZ: şifre doğrulaması Firebase Authentication ile yapılıyor.
       'platform': kIsWeb ? 'web' : 'mobile',
     };
 
@@ -225,7 +225,12 @@ class AppFirebaseService {
 
     // 2. SDK yoksa veya başarısız olduysa Firestore REST API ile kaydet
     try {
-      final userUri = Uri.parse('$_restBaseUrl/users/${profile.id}?key=$_apiKey');
+      // updateMask olmadan PATCH tüm belgeyi değiştirir ve listede olmayan alanları
+      // (premiumExpiresAt, pendingTeacher* vb.) SİLER. Sadece gönderilen alanları güncelle.
+      final userMask = docData.keys
+          .map((k) => 'updateMask.fieldPaths=${Uri.encodeComponent(k)}')
+          .join('&');
+      final userUri = Uri.parse('$_restBaseUrl/users/${profile.id}?$userMask&key=$_apiKey');
       final restFields = _toFirestoreRestFields(docData);
       final resp = await http.patch(
         userUri,
@@ -235,8 +240,7 @@ class AppFirebaseService {
 
       if (cleanEmail.isNotEmpty) {
         final emailDocId = cleanEmail.replaceAll('.', '_');
-        final emailUri = Uri.parse('$_restBaseUrl/user_emails/$emailDocId?key=$_apiKey');
-        final emailFields = _toFirestoreRestFields({
+        final emailData = <String, dynamic>{
           'userId': profile.id,
           'email': cleanEmail,
           'fullName': profile.fullName,
@@ -246,7 +250,10 @@ class AppFirebaseService {
           'targetDepartment': profile.targetDepartment,
           'isPremium': profile.isPremium,
           'isEmailVerified': profile.isEmailVerified,
-        });
+        };
+        final emailMask = emailData.keys.map((k) => 'updateMask.fieldPaths=$k').join('&');
+        final emailUri = Uri.parse('$_restBaseUrl/user_emails/$emailDocId?$emailMask&key=$_apiKey');
+        final emailFields = _toFirestoreRestFields(emailData);
         await http.patch(
           emailUri,
           headers: {'Content-Type': 'application/json'},
@@ -1154,6 +1161,7 @@ class AppFirebaseService {
   Future<IdpSignInResult?> signInWithIdpToken({
     required String providerId,
     required String idToken,
+    String? rawNonce,
   }) async {
     try {
       final uri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$_apiKey');
@@ -1161,7 +1169,8 @@ class AppFirebaseService {
         uri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'postBody': 'id_token=${Uri.encodeQueryComponent(idToken)}&providerId=$providerId',
+          'postBody': 'id_token=${Uri.encodeQueryComponent(idToken)}&providerId=$providerId'
+              '${rawNonce != null ? '&nonce=${Uri.encodeQueryComponent(rawNonce)}' : ''}',
           'requestUri': 'http://localhost',
           'returnIdpCredential': true,
           'returnSecureToken': true,
@@ -1215,6 +1224,18 @@ class AppFirebaseService {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Şifresi hiç tanımlanmamış hesaplar için (ör. eski Google/Apple girişiyle açılmış):
+  /// rastgele bir şifreyle Firebase Auth kaydı oluşturur (veya mevcut kaydı kullanır) ve
+  /// e-posta adresine şifre belirleme bağlantısı gönderir. Böylece şifreyi sadece
+  /// e-postanın gerçek sahibi belirleyebilir. Başarılıysa null döner.
+  Future<String?> sendPasswordSetupEmail(String email) async {
+    final rnd = Random.secure();
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%';
+    final randomPassword = List.generate(32, (_) => chars[rnd.nextInt(chars.length)]).join();
+    await registerFirebaseAuthAccount(email: email, password: randomPassword);
+    return sendPasswordResetEmail(email);
   }
 
   /// Firebase Auth üzerinden şifre sıfırlama e-postası gönderir

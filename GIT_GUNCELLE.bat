@@ -9,7 +9,7 @@ echo ===== git status (once) ===== > "%LOG%"
 git status --short >> "%LOG%" 2>&1
 
 echo ===== git add ===== >> "%LOG%"
-git add -- .github/workflows/build_android.yml .github/workflows/build_ios.yml .github/workflows/deploy_web.yml GIT_WEB_GONDER.bat GIT_GUNCELLE.bat >> "%LOG%" 2>&1
+git add -- lib/main.dart lib/services/firebase_service.dart lib/services/social_auth_service.dart lib/providers/user_provider.dart lib/screens/auth/auth_screen.dart lib/screens/settings/settings_screen.dart ios/Runner/Info.plist ios/Runner/Runner.entitlements ios/Runner/GoogleService-Info.plist ios/Runner.xcodeproj/project.pbxproj AAB_DERLE.bat ANALIZ.bat WEB_DERLE.bat GIT_GUNCELLE.bat pubspec.yaml >> "%LOG%" 2>&1
 
 echo ===== git commit ===== >> "%LOG%"
 if not exist git_commit_mesaji.txt (

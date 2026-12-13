@@ -272,7 +272,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
               // SOSYAL GİRİŞ BUTONLARI (APPLE & GOOGLE)
               // Yalnızca gerçekten çalışan platformlarda gösterilir
-              if (SocialAuthService.googleSignInSupported || SocialAuthService.appleSignInEnabled) ...[
+              if (SocialAuthService.googleSignInSupported || SocialAuthService.appleSignInSupported) ...[
                 _buildSocialDivider(),
                 const SizedBox(height: 20),
                 _buildSocialButtons(context, isDark),
@@ -396,10 +396,14 @@ class _AuthScreenState extends State<AuthScreen> {
                           if (!success) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: const Text(
-                                  'E-posta adresi veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.',
+                                content: Text(
+                                  userProvider.lastLoginMessage ??
+                                      'E-posta adresi veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.',
                                 ),
-                                backgroundColor: Colors.red.shade700,
+                                duration: Duration(seconds: userProvider.lastLoginMessage != null ? 8 : 4),
+                                backgroundColor: userProvider.lastLoginMessage != null
+                                    ? const Color(0xFF4F46E5)
+                                    : Colors.red.shade700,
                                 behavior: SnackBarBehavior.floating,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
@@ -1193,7 +1197,7 @@ class _AuthScreenState extends State<AuthScreen> {
     return Column(
       children: [
         // APPLE İLE GİRİŞ YAP BUTONU
-        if (SocialAuthService.appleSignInEnabled) ...[
+        if (SocialAuthService.appleSignInSupported) ...[
         SizedBox(
           width: double.infinity,
           height: 50,

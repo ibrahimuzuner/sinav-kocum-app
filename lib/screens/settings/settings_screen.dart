@@ -793,6 +793,77 @@ class SettingsScreen extends StatelessWidget {
                   );
                 },
               ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.delete_forever_rounded, color: Colors.red),
+                title: const Text(
+                  'Hesabımı Kalıcı Olarak Sil',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red),
+                ),
+                subtitle: const Text('Hesabın ve tüm çalışma verilerin kalıcı olarak silinir'),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Colors.red),
+                onTap: () {
+                  final profile = userProvider.userProfile;
+                  if (profile == null) return;
+                  showDialog(
+                    context: context,
+                    builder: (ctx) {
+                      bool deleting = false;
+                      return StatefulBuilder(
+                        builder: (ctx, setDialogState) => AlertDialog(
+                          title: const Text('Hesabını silmek istediğine emin misin?'),
+                          content: Text(
+                            '${profile.email} hesabı, çalışma kayıtların, deneme sonuçların ve '
+                            'programın dahil tüm verilerinle birlikte kalıcı olarak silinecek. '
+                            'Bu işlem geri alınamaz.\n\n'
+                            'Google Play veya App Store üzerinden aktif bir aboneliğin varsa, '
+                            'onu mağazanın abonelikler bölümünden ayrıca iptal etmelisin.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: deleting ? null : () => Navigator.pop(ctx),
+                              child: const Text('Vazgeç'),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: deleting
+                                  ? null
+                                  : () async {
+                                      setDialogState(() => deleting = true);
+                                      final ok = await userProvider.deleteUserAccount(
+                                        profile.id,
+                                        email: profile.email,
+                                      );
+                                      if (ctx.mounted) Navigator.pop(ctx);
+                                      if (!ok && context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Hesap silinemedi. İnternet bağlantını kontrol edip tekrar dene.',
+                                            ),
+                                            backgroundColor: Colors.redAccent,
+                                          ),
+                                        );
+                                      }
+                                    },
+                              child: deleting
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Text('Kalıcı Olarak Sil'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ],
           ),
           const SizedBox(height: 30),

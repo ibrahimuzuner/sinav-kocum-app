@@ -19,6 +19,9 @@ class UserProvider with ChangeNotifier {
     _loadProfile();
   }
 
+  /// Son başarısız e-posta girişinde kullanıcıya gösterilecek özel mesaj (varsa)
+  String? lastLoginMessage;
+
   UserProfileModel? get userProfile => _userProfile;
   bool get isRegistered => _userProfile != null;
 
@@ -547,6 +550,7 @@ class UserProvider with ChangeNotifier {
     required String password,
   }) async {
     final cleanEmail = email.toLowerCase().trim();
+    lastLoginMessage = null;
     if (password.isEmpty) return false;
     final inputHash = UserProfileModel.hashPassword(cleanEmail, password);
 
@@ -589,10 +593,15 @@ class UserProvider with ChangeNotifier {
           _firebaseService.registerFirebaseAuthAccount(email: cleanEmail, password: password);
         }
       } else if (authResult == AuthVerifyResult.userNotFound && fetchedFromCloud) {
-        // Şifre hash'i ve Firebase Auth kaydı hiç olmayan eski hesaplarda ilk girişte şifreyi tanımla
-        profile = profile.copyWith(passwordHash: inputHash);
-        _firebaseService.syncUserProfile(profile);
-        _firebaseService.registerFirebaseAuthAccount(email: cleanEmail, password: password);
+        // GÜVENLİK: Şifresi hiç tanımlanmamış hesapta girilen şifreyi KABUL ETME.
+        // (Eskiden ilk yazılan şifre kabul ediliyordu; e-postayı bilen herkes hesaba girebiliyordu.)
+        // Bunun yerine e-postanın gerçek sahibine şifre belirleme bağlantısı gönder.
+        final err = await _firebaseService.sendPasswordSetupEmail(cleanEmail);
+        lastLoginMessage = err == null
+            ? 'Bu hesap için henüz şifre belirlenmemiş. $cleanEmail adresine şifre belirleme bağlantısı gönderdik. '
+              'E-postadaki bağlantıyla şifreni belirleyip tekrar giriş yapabilirsin. Gmail hesabıysa "Google ile Giriş Yap" da kullanabilirsin.'
+            : 'Bu hesap için henüz şifre belirlenmemiş. "Şifremi Unuttum" ile şifre belirleyebilir veya Gmail hesabıysa "Google ile Giriş Yap" kullanabilirsin.';
+        return false;
       } else {
         // Çevrimdışı ve hiç şifre hash'i yok -> güvenlik gereği reddet
         return false;

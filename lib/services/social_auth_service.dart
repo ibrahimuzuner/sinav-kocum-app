@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -54,21 +58,38 @@ class SocialAuthService {
   static const String googleWebClientId =
       '104704232110-ld0prcc3bn4t8tgisqvta2boamok4ajf.apps.googleusercontent.com';
 
-  /// Apple ile giriş şimdilik kapalı (App Store onayı ve Apple Developer
-  /// ayarları tamamlanınca true yapılacak).
-  static const bool appleSignInEnabled = false;
+  /// Firebase'e kayıtlı iOS uygulamasının Google OAuth istemcisi
+  /// (GoogleService-Info.plist içindeki CLIENT_ID).
+  static const String googleIosClientId =
+      '104704232110-8r5kcg3v35okgs721psqq47p51rpsq1i.apps.googleusercontent.com';
 
-  /// Google ile giriş şu an yalnızca Android uygulamasında destekleniyor.
-  /// iOS için Firebase'e iOS uygulaması eklenip GoogleService-Info.plist
-  /// yenilenmeli; web için ayrı bir akış gerekiyor.
+  /// Apple ile giriş yalnızca iPhone/iPad uygulamasında gösterilir.
+  /// (Android ve web için Apple'da ayrı "Services ID" kurulumu gerekir.)
+  static bool get appleSignInSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Geriye dönük uyumluluk için
+  static bool get appleSignInEnabled => appleSignInSupported;
+
+  /// Google ile giriş Android ve iOS uygulamalarında destekleniyor.
+  /// Web için ayrı bir akış gerekiyor.
   static bool get googleSignInSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static bool _initialized = false;
 
   static Future<void> _ensureInitialized() async {
     if (_initialized) return;
-    await GoogleSignIn.instance.initialize(serverClientId: googleWebClientId);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await GoogleSignIn.instance.initialize(
+        clientId: googleIosClientId,
+        serverClientId: googleWebClientId,
+      );
+    } else {
+      await GoogleSignIn.instance.initialize(serverClientId: googleWebClientId);
+    }
     _initialized = true;
   }
 
@@ -134,15 +155,23 @@ class SocialAuthService {
     }
   }
 
-  /// Apple Kimliği ile giriş. [appleSignInEnabled] false iken kullanılmaz.
+  /// Apple'ın tekrar saldırılarına karşı istediği rastgele "nonce" değeri
+  static String _generateNonce([int length = 32]) {
+    const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final random = Random.secure();
+    return List.generate(length, (_) => charset[random.nextInt(charset.length)]).join();
+  }
+
+  static String _sha256(String input) => sha256.convert(utf8.encode(input)).toString();
+
+  /// Apple Kimliği ile giriş (sadece iPhone/iPad).
   ///
-  /// NOT: Etkinleştirmeden önce Apple'dan gelen identityToken da Firebase'e
-  /// (providerId: 'apple.com') gönderilerek doğrulanmalı. Apple e-postayı
-  /// yalnızca ilk girişte verir; sonraki girişlerde e-posta Firebase
-  /// kaydından okunmalıdır, uydurulmamalıdır.
+  /// Apple'dan gelen kimlik token'ı Firebase'e (providerId: 'apple.com') gönderilip
+  /// doğrulanır. Apple, kullanıcının adını sadece ilk girişte verir; e-posta ise
+  /// her seferinde Firebase'in doğruladığı kayıttan okunur (uydurulmaz).
   static Future<SocialAuthAccount?> signInWithApple() async {
-    if (!appleSignInEnabled) {
-      throw const SocialAuthException('Apple ile giriş yakında aktif olacak.');
+    if (!appleSignInSupported) {
+      throw const SocialAuthException('Apple ile giriş bu cihazda desteklenmiyor.');
     }
 
     try {
@@ -151,11 +180,13 @@ class SocialAuthService {
         throw const SocialAuthException('Apple ile giriş bu cihazda desteklenmiyor.');
       }
 
+      final rawNonce = _generateNonce();
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: [
           AppleIDAuthorizationScopes.email,
           AppleIDAuthorizationScopes.fullName,
         ],
+        nonce: _sha256(rawNonce),
       );
 
       final identityToken = credential.identityToken;
@@ -166,6 +197,7 @@ class SocialAuthService {
       final result = await AppFirebaseService().signInWithIdpToken(
         providerId: 'apple.com',
         idToken: identityToken,
+        rawNonce: rawNonce,
       );
       if (result == null || result.email.isEmpty) {
         throw const SocialAuthException('Apple hesabı doğrulanamadı. Lütfen tekrar deneyin.');
