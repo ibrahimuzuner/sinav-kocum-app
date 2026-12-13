@@ -6,6 +6,8 @@ workflows:
     integrations:
       app_store_connect: SinavKocunCI
     environment:
+      groups:
+        - app_store_connect_vars
       flutter: stable
       xcode: latest
       cocoapods: default
@@ -18,8 +20,10 @@ workflows:
             --create
           keychain add-certificates
           xcode-project use-profiles
-      - name: Paketleri yükle
-        script: flutter pub get
+      - name: Swift Package Manager çakışmasını kapat ve paketleri yükle
+        script: |
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
       - name: CocoaPods bağımlılıklarını kur
         script: |
           cd ios
