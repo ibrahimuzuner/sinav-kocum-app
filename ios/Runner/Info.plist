@@ -64,5 +64,11 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Kurum logosu ve sınav/ödev görsellerini seçebilmeniz için fotoğraf galerinize erişim izni gerekir.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Ödev ve sınav görsellerini çekebilmeniz için kameranıza erişim izni gerekir.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
