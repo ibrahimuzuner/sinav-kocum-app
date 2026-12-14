@@ -339,6 +339,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                   ? '⚡ ${Formatters.formatDayOfWeekShort(item.dayOfWeek)} Telafisi'
                                   : null,
                               onToggle: () => studyProvider.toggleScheduleCompleted(item.id),
+                              onCompleteWithDetails: ({correct, wrong, empty, minutes}) =>
+                                  studyProvider.toggleScheduleCompleted(
+                                item.id,
+                                correctCount: correct,
+                                wrongCount: wrong,
+                                emptyCount: empty,
+                                durationMinutes: minutes,
+                              ),
                               onDelete: () => studyProvider.deleteScheduleItem(item.id),
                             );
                           },

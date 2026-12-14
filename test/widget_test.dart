@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:exam_tracker/models/assignment_model.dart';
 import 'package:exam_tracker/models/coach_message_model.dart';
@@ -12,6 +13,8 @@ import 'package:exam_tracker/models/student_study_stats_model.dart';
 import 'package:exam_tracker/models/user_profile_model.dart';
 import 'package:exam_tracker/services/predefined_data.dart';
 import 'package:exam_tracker/services/firebase_service.dart';
+import 'package:exam_tracker/services/storage_service.dart';
+import 'package:exam_tracker/providers/study_provider.dart';
 import 'package:exam_tracker/services/target_departments_data.dart';
 import 'package:exam_tracker/services/smart_scheduler_service.dart';
 import 'package:exam_tracker/services/pdf_exam_parser_service.dart';
@@ -864,5 +867,50 @@ void main() {
     expect(user.id, 'u-1');
     expect(user.isTeacher, true);
     expect(user.teacherCode, 'KOC-3121');
+  });
+
+  test('StudyProvider toggleScheduleCompleted avoids fake question logs and double-counted minutes', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    final provider = StudyProvider(storage);
+
+    await provider.addScheduleItem(
+      dayOfWeek: DateTime.now().weekday,
+      courseId: 'turkce',
+      courseName: 'Türkçe',
+      topicName: 'Paragraf ve Anlatım Biçimleri',
+      targetMinutes: 20,
+      targetQuestions: 20,
+    );
+    final item1 = provider.scheduleItems.first;
+
+    // 1. Soru sayısı girilmeden tamamlandığında sahte doğru/yanlış üretilmemeli ve süre tam 20 dk olmalı
+    await provider.toggleScheduleCompleted(item1.id);
+    expect(provider.questionLogs.isEmpty, true);
+    expect(provider.todayStudyMinutes, 20);
+
+    // 2. Gerçek 15D 3Y 2B girilerek tamamlandığında çift süre (40 dk) sayılmamalı
+    await provider.addScheduleItem(
+      dayOfWeek: DateTime.now().weekday,
+      courseId: 'turkce',
+      courseName: 'Türkçe',
+      topicName: 'Ses Bilgisi',
+      targetMinutes: 15,
+      targetQuestions: 12,
+    );
+    final item2 = provider.scheduleItems.last;
+    await provider.toggleScheduleCompleted(
+      item2.id,
+      correctCount: 10,
+      wrongCount: 2,
+      emptyCount: 0,
+      durationMinutes: 15,
+    );
+
+    expect(provider.questionLogs.length, 1);
+    expect(provider.questionLogs.first.correctCount, 10);
+    expect(provider.questionLogs.first.wrongCount, 2);
+    expect(provider.todayStudyMinutes, 35); // 20 + 15 = 35 dk (çift sayım yok)
   });
 }

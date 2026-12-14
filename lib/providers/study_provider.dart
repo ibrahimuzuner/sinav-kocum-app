@@ -551,7 +551,13 @@ class StudyProvider with ChangeNotifier {
     _syncScheduleItemsToCloud();
   }
 
-  Future<void> toggleScheduleCompleted(String id) async {
+  Future<void> toggleScheduleCompleted(
+    String id, {
+    int? correctCount,
+    int? wrongCount,
+    int? emptyCount,
+    int? durationMinutes,
+  }) async {
     final index = _scheduleItems.indexWhere((i) => i.id == id);
     if (index != -1) {
       final current = _scheduleItems[index];
@@ -566,46 +572,49 @@ class StudyProvider with ChangeNotifier {
       );
       await _storage.saveScheduleItems(_scheduleItems);
 
-      // Görev tamamlandığında sisteme ve rapora gerçek soru kaydı ve süre ekle
-      final qCount = current.targetQuestions;
-      final durationMins = current.targetMinutes > 0 ? current.targetMinutes : 30;
+      final durationMins = (durationMinutes != null && durationMinutes > 0)
+          ? durationMinutes
+          : (current.targetMinutes > 0 ? current.targetMinutes : 30);
 
-      // Sadece hedef soru 0'dan büyükse soru kaydı oluştur (Video/Tekrar için sahte soru eklenmez)
-      if (qCount > 0) {
-        final correctCount = (qCount * 0.85).round().clamp(1, qCount);
-        final wrongCount = qCount - correctCount;
+      final int c = (correctCount ?? 0).clamp(0, 10000);
+      final int w = (wrongCount ?? 0).clamp(0, 10000);
+      final int e = (emptyCount ?? 0).clamp(0, 10000);
+      final bool hasRealQuestionEntry = (c + w + e) > 0;
 
+      // Sadece öğrenci gerçekten Doğru/Yanlış/Boş girdiyse soru kaydı ekle (asla otomatik tahmin üretme!)
+      // Soru kaydı durationMinutes içerdiği için ayrıca StudySession ekleyip süreyi 2 katına çıkarma!
+      if (hasRealQuestionEntry) {
         await addQuestionLog(
           courseId: current.courseId,
           courseName: current.courseName,
           topicName: current.topicName,
-          correct: correctCount,
-          wrong: wrongCount,
-          empty: 0,
+          correct: c,
+          wrong: w,
+          empty: e,
           durationMinutes: durationMins,
           notes: 'Program Görevi: ${current.topicName}',
         );
-      }
+      } else {
+        // Soru girişi yoksa sadece çalışma süresi seansını kaydet
+        String activityNote = 'Program Görevi: ${current.topicName}';
+        if (current.activityType == 'video') {
+          activityNote = 'Video İzleme: ${current.topicName}';
+        } else if (current.activityType == 'review') {
+          activityNote = 'Konu Tekrarı: ${current.topicName}';
+        } else if (current.activityType == 'lecture') {
+          activityNote = 'Konu Anlatımı: ${current.topicName}';
+        } else if (current.activityType == 'hybrid') {
+          activityNote = 'Video & Soru: ${current.topicName}';
+        }
 
-      // Çalışma süresi istatistiğini ve raporunu her durumda kaydet
-      String activityNote = 'Program Görevi: ${current.topicName}';
-      if (current.activityType == 'video') {
-        activityNote = 'Video İzleme: ${current.topicName}';
-      } else if (current.activityType == 'review') {
-        activityNote = 'Konu Tekrarı: ${current.topicName}';
-      } else if (current.activityType == 'lecture') {
-        activityNote = 'Konu Anlatımı: ${current.topicName}';
-      } else if (current.activityType == 'hybrid') {
-        activityNote = 'Video & Soru: ${current.topicName}';
+        await addStudySession(
+          courseId: current.courseId,
+          courseName: current.courseName,
+          topicName: current.topicName,
+          durationSeconds: durationMins * 60,
+          notes: activityNote,
+        );
       }
-
-      await addStudySession(
-        courseId: current.courseId,
-        courseName: current.courseName,
-        topicName: current.topicName,
-        durationSeconds: durationMins * 60,
-        notes: activityNote,
-      );
 
       _syncScheduleItemsToCloud();
       notifyListeners();
@@ -649,7 +658,12 @@ class StudyProvider with ChangeNotifier {
   }
 
   /// Koçun verdiği bir ödev tamamlandığında öğrencinin bugünkü çalışma kayıtlarına ekler
-  Future<void> completeCoachAssignment(AssignmentModel assignment) async {
+  Future<void> completeCoachAssignment(
+    AssignmentModel assignment, {
+    int? correctCount,
+    int? wrongCount,
+    int? emptyCount,
+  }) async {
     final now = DateTime.now();
     final qCount = assignment.targetQuestions;
     final durationMins = assignment.targetMinutes > 0
@@ -666,32 +680,34 @@ class StudyProvider with ChangeNotifier {
       ),
     );
 
-    // 1. Hedef soru 0'dan büyükse gerçek soru kaydı ekle
-    if (qCount > 0) {
-      final correctCount = (qCount * 0.9).round().clamp(1, qCount);
-      final wrongCount = qCount - correctCount;
+    final int c = (correctCount ?? 0).clamp(0, 10000);
+    final int w = (wrongCount ?? 0).clamp(0, 10000);
+    final int e = (emptyCount ?? 0).clamp(0, 10000);
+    final bool hasRealQuestionEntry = (c + w + e) > 0;
 
+    // 1. Sadece gerçek doğru/yanlış/boş girilmişse soru kaydı ekle (çift süre sayımını önle)
+    if (hasRealQuestionEntry) {
       await addQuestionLog(
         courseId: course.id,
         courseName: assignment.courseName,
         topicName: assignment.title,
-        correct: correctCount,
-        wrong: wrongCount,
-        empty: 0,
+        correct: c,
+        wrong: w,
+        empty: e,
         date: now,
         durationMinutes: durationMins,
         notes: '👨‍🏫 Koç Ödevi Tamamlandı: ${assignment.title} (Koç: ${assignment.teacherName})',
       );
+    } else {
+      // 2. Soru girişi yoksa sadece çalışma süresi seansını ekle
+      await addStudySession(
+        courseId: course.id,
+        courseName: assignment.courseName,
+        topicName: assignment.title,
+        durationSeconds: durationMins * 60,
+        notes: '👨‍🏫 Koç Ödevi: ${assignment.title}',
+      );
     }
-
-    // 2. Çalışma süresi seansını ekle
-    await addStudySession(
-      courseId: course.id,
-      courseName: assignment.courseName,
-      topicName: assignment.title,
-      durationSeconds: durationMins * 60,
-      notes: '👨‍🏫 Koç Ödevi: ${assignment.title}',
-    );
 
     _recordActivity();
     notifyListeners();

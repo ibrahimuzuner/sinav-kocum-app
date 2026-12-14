@@ -6,6 +6,7 @@ class ScheduleCard extends StatelessWidget {
   final ScheduleItemModel item;
   final CourseModel? course;
   final VoidCallback onToggle;
+  final void Function({int? correct, int? wrong, int? empty, int? minutes})? onCompleteWithDetails;
   final VoidCallback onDelete;
   final String? customTag;
 
@@ -14,6 +15,7 @@ class ScheduleCard extends StatelessWidget {
     required this.item,
     this.course,
     required this.onToggle,
+    this.onCompleteWithDetails,
     required this.onDelete,
     this.customTag,
   });
@@ -284,6 +286,12 @@ class ScheduleCard extends StatelessWidget {
   }
 
   void _confirmComplete(BuildContext context) {
+    final defaultMinutes = item.targetMinutes > 0 ? item.targetMinutes : 30;
+    final minutesCtrl = TextEditingController(text: defaultMinutes.toString());
+    final correctCtrl = TextEditingController();
+    final wrongCtrl = TextEditingController();
+    final emptyCtrl = TextEditingController();
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -295,29 +303,84 @@ class ScheduleCard extends StatelessWidget {
             Text('Görevi Tamamla', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${item.courseName} - ${item.topicName}',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              item.targetQuestions > 0
-                  ? 'Bu görevi onayladığınızda:\n'
-                      '• ${item.targetQuestions} soru çözümü\n'
-                      '• ${item.targetMinutes} dakika çalışma süresi\n'
-                      'istatistiklerinize ve PDF raporunuza kalıcı olarak eklenecektir.\n\n'
-                      '⚠️ Not: Tamamlanan görevler sistem kaydı yapıldığı için geri alınamaz.'
-                  : 'Bu görevi onayladığınızda:\n'
-                      '• ${item.targetMinutes} dakika video izleme / konu tekrarı süresi\n'
-                      'istatistiklerinize ve PDF raporunuza kalıcı olarak eklenecektir.\n\n'
-                      '⚠️ Not: Tamamlanan görevler sistem kaydı yapıldığı için geri alınamaz.',
-              style: const TextStyle(fontSize: 12.5, height: 1.4),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${item.courseName} - ${item.topicName}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+              ),
+              const SizedBox(height: 10),
+              if (item.targetQuestions > 0) ...[
+                Text(
+                  'Hedef: ${item.targetQuestions} soru • $defaultMinutes dk.\n'
+                  'Soru çözdüyseniz Doğru/Yanlış/Boş sayılarınızı girin (boş bırakırsanız otomatik tahmin eklenmez, yalnızca süre kaydedilir).',
+                  style: const TextStyle(fontSize: 12, height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: correctCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Doğru',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: wrongCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Yanlış',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: emptyCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Boş',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: minutesCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Çalışma Süresi (dk)',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ] else
+                Text(
+                  'Bu görevi onayladığınızda $defaultMinutes dakika çalışma süresi istatistiklerinize eklenecektir.',
+                  style: const TextStyle(fontSize: 12.5, height: 1.4),
+                ),
+              const SizedBox(height: 10),
+              const Text(
+                '⚠️ Not: Tamamlanan görevler sistem kaydı yapıldığı için geri alınamaz.',
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -326,8 +389,21 @@ class ScheduleCard extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () {
+              final mins = int.tryParse(minutesCtrl.text.trim()) ?? defaultMinutes;
+              final c = int.tryParse(correctCtrl.text.trim());
+              final w = int.tryParse(wrongCtrl.text.trim());
+              final e = int.tryParse(emptyCtrl.text.trim());
               Navigator.pop(ctx);
-              onToggle();
+              if (onCompleteWithDetails != null) {
+                onCompleteWithDetails!(
+                  correct: c,
+                  wrong: w,
+                  empty: e,
+                  minutes: mins > 0 ? mins : defaultMinutes,
+                );
+              } else {
+                onToggle();
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF10B981),
