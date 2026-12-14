@@ -817,9 +817,9 @@ class DashboardScreen extends StatelessWidget {
                 final confirm = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Öğretmen Bağlantısını Kes'),
+                    title: Text(userProvider.hasInstitution ? 'Kurum & Koç Bağlantısını Kes' : 'Öğretmen Bağlantısını Kes'),
                     content: Text(
-                      '${userProvider.teacherName ?? "Öğretmen"} ile bağlantını kesmek istiyor musun?',
+                      '${userProvider.hasInstitution ? (userProvider.institutionName ?? "Kurum") : (userProvider.teacherName ?? "Öğretmen")} ile bağlantını kesmek istiyor musun?',
                     ),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
@@ -927,7 +927,13 @@ class DashboardScreen extends StatelessWidget {
     final completedAssignments = allAssignments.where((a) => a.isCompleted).toList();
     final pendingCount = pendingAssignments.length;
 
-    if (pendingAssignments.isEmpty && completedAssignments.isEmpty) {
+    final now = DateTime.now();
+    final hasCompletedToday = completedAssignments.any((a) {
+      final dt = a.completedAt ?? a.createdAt;
+      return dt.year == now.year && dt.month == now.month && dt.day == now.day;
+    });
+
+    if (pendingAssignments.isEmpty && !hasCompletedToday) {
       return const SizedBox.shrink();
     }
 

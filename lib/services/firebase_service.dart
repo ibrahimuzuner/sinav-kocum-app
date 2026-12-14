@@ -642,13 +642,22 @@ class AppFirebaseService {
     return null;
   }
 
-  /// Öğrenciyi öğretmenden ayırır
-  Future<bool> unlinkStudentFromTeacher(String studentId) async {
-    return _patchUserFields(studentId, {
+  /// Öğrenciyi öğretmenden (ve bağlıysa kurumdan) ayırır
+  Future<bool> unlinkStudentFromTeacher(String studentId, {String? institutionId}) async {
+    final ok = await _patchUserFields(studentId, {
       'teacherId': '',
       'teacherName': '',
       'teacherEmail': '',
+      'institutionId': '',
+      'institutionName': '',
+      'institutionRole': '',
+      'institutionStatus': '',
+      'institutionLogoBase64': '',
     });
+    if (ok && institutionId != null && institutionId.isNotEmpty) {
+      syncInstitutionMembersAndStudents(institutionId);
+    }
+    return ok;
   }
 
   /// Öğrenciye öğretmeni bağlar (Koç Kodu ile)

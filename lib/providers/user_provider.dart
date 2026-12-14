@@ -367,11 +367,18 @@ class UserProvider with ChangeNotifier {
     return null; // Başarılı
   }
 
-  /// Öğrenci öğretmen bağlantısını kaldırır
+  /// Öğrenci öğretmen (ve varsa kurum) bağlantısını kaldırır
   Future<void> disconnectTeacher() async {
     if (_userProfile == null) return;
-    await _firebaseService.unlinkStudentFromTeacher(_userProfile!.id);
-    _userProfile = _userProfile!.copyWith(clearTeacher: true);
+    final oldInstId = _userProfile!.institutionId;
+    await _firebaseService.unlinkStudentFromTeacher(
+      _userProfile!.id,
+      institutionId: oldInstId,
+    );
+    _userProfile = _userProfile!.copyWith(
+      clearTeacher: true,
+      clearInstitution: true,
+    );
     await _storage.saveUserProfile(_userProfile!);
     notifyListeners();
   }

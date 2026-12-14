@@ -913,4 +913,30 @@ void main() {
     expect(provider.questionLogs.first.wrongCount, 2);
     expect(provider.todayStudyMinutes, 35); // 20 + 15 = 35 dk (çift sayım yok)
   });
+
+  test('UserProfileModel clearTeacher and clearInstitution remove both coach and institution links', () {
+    final student = UserProfileModel(
+      id: 'stu-inst-1',
+      firstName: 'İbrahim',
+      lastName: 'Test',
+      email: 'ibrahim@test.com',
+      birthDate: DateTime(2008, 1, 1),
+      targetExam: 'YKS (Sayısal)',
+      createdAt: DateTime(2026, 12, 1),
+      teacherId: 'coach-1',
+      teacherName: 'Alparslan DOYMUŞ',
+      institutionId: 'inst-1',
+      institutionName: 'Alparslan DOYMUŞ',
+      institutionRole: 'student',
+      institutionStatus: 'approved',
+    );
+
+    expect(student.hasInstitution, true);
+    final cleared = student.copyWith(clearTeacher: true, clearInstitution: true);
+    expect(cleared.teacherId, isNull);
+    expect(cleared.teacherName, isNull);
+    expect(cleared.institutionId, isNull);
+    expect(cleared.institutionName, isNull);
+    expect(cleared.hasInstitution, false);
+  });
 }
