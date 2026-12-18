@@ -123,8 +123,9 @@ class SocialAuthService {
       );
 
       if (result == null || result.email.isEmpty) {
-        throw const SocialAuthException(
-          'Google hesabı doğrulanamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+        throw SocialAuthException(
+          'Google hesabı doğrulanamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.\n'
+          '(Kod: ${AppFirebaseService().lastIdpError ?? "bilinmiyor"})',
         );
       }
 
@@ -194,13 +195,16 @@ class SocialAuthService {
         throw const SocialAuthException('Apple kimlik bilgisi alınamadı.');
       }
 
-      final result = await AppFirebaseService().signInWithIdpToken(
+      final firebase = AppFirebaseService();
+      final result = await firebase.signInWithIdpToken(
         providerId: 'apple.com',
         idToken: identityToken,
         rawNonce: rawNonce,
       );
       if (result == null || result.email.isEmpty) {
-        throw const SocialAuthException('Apple hesabı doğrulanamadı. Lütfen tekrar deneyin.');
+        throw SocialAuthException(
+          'Apple hesabı doğrulanamadı. Lütfen tekrar deneyin.\n(Kod: ${firebase.lastIdpError ?? "bilinmiyor"})',
+        );
       }
 
       String? displayName;
@@ -223,7 +227,14 @@ class SocialAuthService {
         return null;
       }
       debugPrint('SignInWithAppleAuthorizationException: ${e.code} - ${e.message}');
-      throw const SocialAuthException('Apple ile giriş yapılamadı. Lütfen tekrar deneyin.');
+      throw SocialAuthException(
+        'Apple ile giriş yapılamadı. Lütfen tekrar deneyin.\n(Kod: ${e.code.name} - ${e.message})',
+      );
+    } on SocialAuthException {
+      rethrow;
+    } catch (e) {
+      debugPrint('Apple girişi beklenmeyen hata: $e');
+      throw SocialAuthException('Apple ile giriş yapılamadı.\n(Kod: $e)');
     }
   }
 }

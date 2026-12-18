@@ -52,6 +52,7 @@ class UserProfileModel {
   // Öğrenci Okul & Sınıf Bilgileri
   final String? schoolName; // Öğrencinin okuduğu okul / kurum adı
   final String? gradeLevel; // Sınıf düzeyi (örn: 12. Sınıf, Mezun, 8. Sınıf)
+  final String? city; // Kullanıcının bulunduğu il (81 İl canlı harita sayacı için)
   final String? passwordHash; // Tuzlanmış SHA-256 şifre özeti (çevrimdışı ve legacy doğrulama için)
 
   const UserProfileModel({
@@ -92,6 +93,7 @@ class UserProfileModel {
     this.institutionLogoBase64,
     this.schoolName,
     this.gradeLevel,
+    this.city,
     this.passwordHash,
   });
 
@@ -305,6 +307,7 @@ class UserProfileModel {
       'institutionLogoBase64': institutionLogoBase64,
       'schoolName': schoolName,
       'gradeLevel': gradeLevel,
+      'city': city,
       'passwordHash': passwordHash,
     };
   }
@@ -367,6 +370,7 @@ class UserProfileModel {
       institutionLogoBase64: json['institutionLogoBase64']?.toString(),
       schoolName: json['schoolName']?.toString(),
       gradeLevel: json['gradeLevel']?.toString(),
+      city: json['city']?.toString(),
       passwordHash: json['passwordHash']?.toString(),
     );
   }
@@ -412,6 +416,7 @@ class UserProfileModel {
     bool clearInstitution = false,
     String? schoolName,
     String? gradeLevel,
+    String? city,
     String? passwordHash,
   }) {
     return UserProfileModel(
@@ -454,6 +459,7 @@ class UserProfileModel {
       institutionLogoBase64: clearInstitution ? null : (institutionLogoBase64 ?? this.institutionLogoBase64),
       schoolName: schoolName ?? this.schoolName,
       gradeLevel: gradeLevel ?? this.gradeLevel,
+      city: city ?? this.city,
       passwordHash: passwordHash ?? this.passwordHash,
     );
   }

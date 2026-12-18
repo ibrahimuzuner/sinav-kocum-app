@@ -7,6 +7,7 @@ import '../../providers/user_provider.dart';
 import '../../services/target_departments_data.dart';
 import '../../utils/email_validator.dart';
 import '../../utils/formatters.dart';
+import '../../utils/turkey_cities.dart';
 import '../../services/social_auth_service.dart';
 import 'widgets/social_auth_dialog.dart';
 
@@ -36,6 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final TextEditingController _teacherSpecialtyController = TextEditingController();
   final TextEditingController _regSchoolController = TextEditingController();
   String _selectedGradeLevel = '12. Sınıf';
+  String _selectedCity = 'Ankara';
   bool _regObscurePassword = true;
   String _selectedRole = 'student'; // 'student' veya 'teacher'
   bool _isRegistering = false;
@@ -706,7 +708,38 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
             const SizedBox(height: 24),
-          ] else ...[
+          ],
+
+          // 📍 ŞEHİR (81 İL) SEÇİMİ — Canlı Türkiye Haritası için ortak
+          const Text('Bulunduğun Şehir', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _selectedCity,
+                isExpanded: true,
+                items: TurkeyCities.all.map((city) {
+                  return DropdownMenuItem(
+                    value: city,
+                    child: Text(city, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedCity = val);
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (!isTeacher) ...[
             // Hedef Sınav
             const Text('Hedeflediğin Sınav', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
@@ -1078,6 +1111,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           teacherCodeInput: isTeacher ? null : _regTeacherCodeController.text.trim(),
                           schoolName: isTeacher ? null : _regSchoolController.text.trim(),
                           gradeLevel: isTeacher ? null : _selectedGradeLevel,
+                          city: _selectedCity,
                         );
 
                         if (!mounted) return;

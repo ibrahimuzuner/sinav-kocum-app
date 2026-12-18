@@ -235,6 +235,7 @@ class UserProvider with ChangeNotifier {
     String? teacherCodeInput,
     String? schoolName,
     String? gradeLevel,
+    String? city,
   }) async {
     final now = DateTime.now();
     final cleanEmail = email.trim().toLowerCase();
@@ -311,6 +312,7 @@ class UserProvider with ChangeNotifier {
       teacherEmail: linkedTeacherEmail,
       schoolName: schoolName?.trim().isNotEmpty == true ? schoolName!.trim() : null,
       gradeLevel: gradeLevel?.trim().isNotEmpty == true ? gradeLevel!.trim() : null,
+      city: city?.trim().isNotEmpty == true ? city!.trim() : null,
       passwordHash: (password != null && password.isNotEmpty)
           ? UserProfileModel.hashPassword(cleanEmail, password)
           : null,
@@ -326,6 +328,13 @@ class UserProvider with ChangeNotifier {
         debugPrint('Kullanıcı kaydı Firestore\'a aktarıldı: ${newProfile.email} (${newProfile.role})');
       }
     });
+    if (newProfile.city != null && newProfile.city!.isNotEmpty) {
+      _firebaseService.incrementCityMapCounter(
+        city: newProfile.city!,
+        role: newProfile.role,
+        targetExam: newProfile.targetExam,
+      );
+    }
 
     // Resmi e-posta doğrulama linki gönder
     if (password != null && password.isNotEmpty) {
