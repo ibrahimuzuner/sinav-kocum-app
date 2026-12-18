@@ -792,7 +792,11 @@ class _MockExamScreenState extends State<MockExamScreen> {
             ),
             const SizedBox(height: 6),
             ...exam.courseScores.map((score) {
-              final maxQ = PredefinedData.getMaxQuestionsForCourse(exam.targetExam, score.courseId);
+              final maxQ = PredefinedData.getMaxQuestionsForCourse(
+                exam.targetExam,
+                score.courseId,
+                examType: exam.examType,
+              );
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

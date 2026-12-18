@@ -1532,9 +1532,10 @@ class PredefinedData {
   }
 
   /// Sınav türüne ve derse göre resmi maksimum soru sınırını döndürür
-  static int getMaxQuestionsForCourse(String examName, String courseId) {
+  static int getMaxQuestionsForCourse(String examName, String courseId, {String? examType}) {
     final lowerExam = examName.toLowerCase();
     final lowerCourse = courseId.toLowerCase();
+    final lowerType = (examType ?? '').toLowerCase();
 
     // 1. EKPSS (60 Soru: GY 30 + GK 30) - KPSS'den önce kontrol edilir
     if (lowerExam.contains('ekpss')) {
@@ -1594,19 +1595,42 @@ class PredefinedData {
     }
 
     // 5. YKS (TYT, AYT, YDT, Branş Denemeleri) & MSÜ
-    if (lowerExam.contains('yks') || lowerExam.contains('tyt') || lowerExam.contains('ayt') || lowerExam.contains('msü')) {
+    if (lowerExam.contains('yks') ||
+        lowerExam.contains('tyt') ||
+        lowerExam.contains('ayt') ||
+        lowerExam.contains('msü') ||
+        lowerExam.contains('msu')) {
+      final isTytMode = lowerType.contains('tyt') ||
+          (lowerExam.contains('tyt') && !lowerType.contains('ayt')) ||
+          lowerExam.contains('msü') ||
+          lowerExam.contains('msu');
+
       if (lowerCourse.contains('turk')) return 40;
-      if (lowerCourse.contains('mat')) return 40; // TYT 40 veya AYT 40
-      if (lowerCourse.contains('geo')) return 15;
+      if (lowerCourse.contains('mat')) return 30; // 30 Matematik + 10 Geometri = 40
+      if (lowerCourse.contains('geo')) return 10;
       if (lowerCourse.contains('edebiyat')) return 24;
+      if (lowerCourse.contains('ing') || lowerCourse.contains('dil')) return 80;
+
+      if (isTytMode) {
+        // TYT Fen (7 Fizik + 7 Kimya + 6 Biyoloji = 20) & TYT Sosyal (Her biri 5 = 20)
+        if (lowerCourse.contains('fiz')) return 7;
+        if (lowerCourse.contains('kim')) return 7;
+        if (lowerCourse.contains('biyo')) return 6;
+        if (lowerCourse.contains('tar')) return 5;
+        if (lowerCourse.contains('cog')) return 5;
+        if (lowerCourse.contains('fel')) return 5;
+        if (lowerCourse.contains('din')) return 5;
+        return 20;
+      }
+
+      // AYT Sayısal / Eşit Ağırlık / Sözel sınırları
       if (lowerCourse.contains('fiz')) return 14;
       if (lowerCourse.contains('kim')) return 13;
       if (lowerCourse.contains('biyo')) return 13;
       if (lowerCourse.contains('tar')) return 21;
       if (lowerCourse.contains('cog')) return 17;
-      if (lowerCourse.contains('fel')) return 15;
+      if (lowerCourse.contains('fel')) return 12;
       if (lowerCourse.contains('din')) return 6;
-      if (lowerCourse.contains('ing') || lowerCourse.contains('dil')) return 80;
       return 40;
     }
 

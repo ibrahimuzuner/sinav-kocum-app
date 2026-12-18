@@ -500,10 +500,21 @@ void main() {
     expect(PredefinedData.getMaxQuestionsForCourse('DGS', 'geometri'), 7);
     expect(PredefinedData.getTotalQuestionsForExam('DGS'), 100);
 
-    // 5. YKS TYT & MSÜ Soru Sınırları
+    // 5. YKS TYT & AYT Soru Sınırları
     expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'turkce'), 40);
-    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'matematik'), 40);
-    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'geometri'), 15);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'matematik'), 30);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'geometri'), 10);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'tarih'), 5);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'cografya'), 5);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'felsefe'), 5);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'din_kulturu'), 5);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'fizik'), 7);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'kimya'), 7);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (TYT)', 'biyoloji'), 6);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (Sayısal)', 'fizik', examType: 'TYT Denemesi'), 7);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (Sayısal)', 'fizik', examType: 'AYT Denemesi'), 14);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (Sayısal)', 'kimya', examType: 'AYT Denemesi'), 13);
+    expect(PredefinedData.getMaxQuestionsForCourse('YKS (Sayısal)', 'biyoloji', examType: 'AYT Denemesi'), 13);
 
     // 6. AGS Soru Sınırları (80 Soru: %37,5 Eğitim, %18,75 Sözel, %18,75 Sayısal, %10 Mevzuat, %7,5 Tarih, %7,5 Coğrafya)
     expect(PredefinedData.getMaxQuestionsForCourse('AGS', 'tarih'), 6);
@@ -938,5 +949,23 @@ void main() {
     expect(cleared.institutionId, isNull);
     expect(cleared.institutionName, isNull);
     expect(cleared.hasInstitution, false);
+  });
+
+  test('AppFirebaseService.isValidUserProfile filters out ghost/nameless documents', () {
+    final ghost = UserProfileModel(
+      id: '',
+      firstName: '',
+      lastName: '',
+      email: '',
+      birthDate: DateTime(2006, 1, 1),
+      targetExam: 'YKS (Sayısal)',
+      createdAt: DateTime(2026, 12, 1),
+    );
+    final ghostWithIdOnly = ghost.copyWith(id: '8824775e-75c4-4977-9403-2c84efa55530');
+    final valid = ghostWithIdOnly.copyWith(firstName: 'Duru', lastName: 'Coşkun');
+
+    expect(AppFirebaseService.isValidUserProfile(ghost), false);
+    expect(AppFirebaseService.isValidUserProfile(ghostWithIdOnly), false);
+    expect(AppFirebaseService.isValidUserProfile(valid), true);
   });
 }

@@ -141,7 +141,11 @@ class _AddMockExamDialogState extends State<AddMockExamDialog> {
     }
 
     for (final course in availableCourses) {
-      final maxQ = PredefinedData.getMaxQuestionsForCourse(targetExam, course.id);
+      final maxQ = PredefinedData.getMaxQuestionsForCourse(
+        targetExam,
+        course.id,
+        examType: _examType,
+      );
       final prevScore = initialScoreMap[course.id];
       final input = _CourseInputData(
         courseId: course.id,
@@ -169,6 +173,28 @@ class _AddMockExamDialogState extends State<AddMockExamDialog> {
       _selectedBranchCourseId = widget.initialExam!.courseScores.first.courseId;
     } else if (_courseInputs.isNotEmpty) {
       _selectedBranchCourseId = _courseInputs.first.courseId;
+    }
+  }
+
+  void _refreshCourseLimits(String targetExam) {
+    for (int i = 0; i < _courseInputs.length; i++) {
+      final old = _courseInputs[i];
+      final newMax = PredefinedData.getMaxQuestionsForCourse(
+        targetExam,
+        old.courseId,
+        examType: _examType,
+      );
+      if (newMax != old.maxQuestions) {
+        _courseInputs[i] = _CourseInputData(
+          courseId: old.courseId,
+          courseName: old.courseName,
+          colorValue: old.colorValue,
+          maxQuestions: newMax,
+          correctCtrl: old.correctCtrl,
+          wrongCtrl: old.wrongCtrl,
+          emptyCtrl: old.emptyCtrl,
+        );
+      }
     }
   }
 
@@ -697,14 +723,20 @@ class _AddMockExamDialogState extends State<AddMockExamDialog> {
                               fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                             ),
-                            items: const [
-                              DropdownMenuItem(value: 'Genel Deneme', child: Text('Genel Deneme')),
-                              DropdownMenuItem(value: 'Branş Denemesi', child: Text('Branş Denemesi')),
+                            items: [
+                              const DropdownMenuItem(value: 'Genel Deneme', child: Text('Genel Deneme')),
+                              if (_effectiveTargetExam.toLowerCase().contains('yks') &&
+                                  !_effectiveTargetExam.toLowerCase().contains('sadece tyt')) ...[
+                                const DropdownMenuItem(value: 'TYT Denemesi', child: Text('TYT Denemesi')),
+                                const DropdownMenuItem(value: 'AYT Denemesi', child: Text('AYT Denemesi')),
+                              ],
+                              const DropdownMenuItem(value: 'Branş Denemesi', child: Text('Branş Denemesi')),
                             ],
                             onChanged: (val) {
                               if (val != null) {
                                 setState(() {
                                   _examType = val;
+                                  _refreshCourseLimits(_effectiveTargetExam);
                                   if (_isBranchExam) {
                                     _selectedBranchCourseId ??= _courseInputs.firstOrNull?.courseId;
                                     final sc = _selectedBranchCourse;

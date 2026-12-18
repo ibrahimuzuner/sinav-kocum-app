@@ -15,6 +15,7 @@ import '../models/student_study_stats_model.dart';
 import '../models/study_session_model.dart';
 import '../models/user_profile_model.dart';
 import '../utils/form_submit_helper.dart';
+import '../utils/turkey_cities.dart';
 
 /// Firebase Cloud Firestore Senkronizasyon ve E-posta Doğrulama Servisi
 /// Bu servis, öğrenci ve öğretmen kayıtlarını, hedef bölüm ve puanlarını,
@@ -374,6 +375,14 @@ class AppFirebaseService {
     return null;
   }
 
+  /// Hayalet veya kimliksiz (isim, soyisim ve e-posta boş) dokümanları filtreler
+  static bool isValidUserProfile(UserProfileModel u) {
+    if (u.id.trim().isEmpty) return false;
+    final hasName = u.firstName.trim().isNotEmpty || u.lastName.trim().isNotEmpty;
+    final hasEmail = u.email.trim().isNotEmpty;
+    return hasName || hasEmail;
+  }
+
   /// Tüm kayıtlı kullanıcıları Firestore'dan çeker
   Future<List<UserProfileModel>> fetchAllUsers() async {
     final List<UserProfileModel> users = [];
@@ -383,7 +392,10 @@ class AppFirebaseService {
         final snap = await _firestore!.collection('users').get();
         for (final doc in snap.docs) {
           try {
-            users.add(UserProfileModel.fromJson(doc.data()));
+            final parsed = UserProfileModel.fromJson(doc.data());
+            if (isValidUserProfile(parsed)) {
+              users.add(parsed);
+            }
           } catch (e) {
             debugPrint('fetchAllUsers doc parse hatası (${doc.id}): $e');
           }
@@ -398,7 +410,7 @@ class AppFirebaseService {
     }
 
     try {
-      final uri = Uri.parse('$_restBaseUrl/users?pageSize=200&key=$_apiKey');
+      final uri = Uri.parse('$_restBaseUrl/users?pageSize=500&key=$_apiKey');
       final resp = await http.get(uri);
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -407,7 +419,10 @@ class AppFirebaseService {
           if (doc is Map && doc.containsKey('fields')) {
             try {
               final flat = _flattenFirestoreFields(doc['fields'] as Map<String, dynamic>);
-              users.add(UserProfileModel.fromJson(flat));
+              final parsed = UserProfileModel.fromJson(flat);
+              if (isValidUserProfile(parsed)) {
+                users.add(parsed);
+              }
             } catch (e) {
               debugPrint('fetchAllUsers REST doc parse hatası: $e');
             }
@@ -1167,11 +1182,15 @@ class AppFirebaseService {
 
   /// Google / Apple ID token'ını Firebase Authentication ile doğrular.
   /// Başarılıysa sağlayıcının onayladığı e-posta ve Firebase oturum bilgileri döner.
+  /// Son başarısız sosyal giriş denemesinde Firebase'in döndürdüğü hata kodu
+  String? lastIdpError;
+
   Future<IdpSignInResult?> signInWithIdpToken({
     required String providerId,
     required String idToken,
     String? rawNonce,
   }) async {
+    lastIdpError = null;
     try {
       final uri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$_apiKey');
       final resp = await http.post(
@@ -1188,13 +1207,15 @@ class AppFirebaseService {
 
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if (resp.statusCode != 200 || data['idToken'] == null) {
-        debugPrint('signInWithIdp hatası: ${data['error']?['message']}');
+        lastIdpError = (data['error']?['message'] ?? 'HTTP ${resp.statusCode}').toString();
+        debugPrint('signInWithIdp hatası: $lastIdpError');
         return null;
       }
 
       final email = (data['email'] ?? '').toString().trim().toLowerCase();
       // Sağlayıcının onaylamadığı e-posta ile hesaba bağlanma
       if (email.isEmpty || data['emailVerified'] == false) {
+        lastIdpError = 'EMAIL_MISSING_OR_UNVERIFIED';
         debugPrint('signInWithIdp: e-posta doğrulanmamış veya boş');
         return null;
       }
@@ -1208,6 +1229,7 @@ class AppFirebaseService {
         isNewUser: data['isNewUser'] == true,
       );
     } catch (e) {
+      lastIdpError = e.toString();
       debugPrint('signInWithIdpToken hatası: $e');
       return null;
     }
@@ -2436,5 +2458,106 @@ class AppFirebaseService {
       }
     }
     return ok;
+  }
+
+  /// Yeni kayıt olan öğrenci veya koçun şehrini canlı Türkiye haritası sayacında +1 artırır
+  Future<void> incrementCityMapCounter({
+    required String city,
+    required String role,
+    String targetExam = '',
+  }) async {
+    final cleanCity = city.trim();
+    if (cleanCity.isEmpty) return;
+    final cityKey = TurkeyCities.toKey(cleanCity);
+    final isTeacher = role == 'teacher';
+
+    try {
+      if (_isInitialized && _firestore != null) {
+        await _firestore!.collection('public_stats').doc('turkey_map').set({
+          'totalStudents': FieldValue.increment(isTeacher ? 0 : 1),
+          'totalTeachers': FieldValue.increment(isTeacher ? 1 : 0),
+          'lastCity': cleanCity,
+          'lastRole': role,
+          'lastExam': targetExam,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'cities': {
+            cityKey: {
+              'name': cleanCity,
+              'students': FieldValue.increment(isTeacher ? 0 : 1),
+              'teachers': FieldValue.increment(isTeacher ? 1 : 0),
+            },
+          },
+        }, SetOptions(merge: true));
+        return;
+      }
+
+      // REST API fallback (Web veya SDK başlatılmamış ortamlar için)
+      final docPath = 'projects/$_projectId/databases/(default)/documents/public_stats/turkey_map';
+      final commitUri = Uri.parse(
+        'https://firestore.googleapis.com/v1/projects/$_projectId/databases/(default)/documents:commit?key=$_apiKey',
+      );
+      await http.post(
+        commitUri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'writes': [
+            {
+              'update': {
+                'name': docPath,
+                'fields': {
+                  'lastCity': {'stringValue': cleanCity},
+                  'lastRole': {'stringValue': role},
+                  'lastExam': {'stringValue': targetExam},
+                  'cities': {
+                    'mapValue': {
+                      'fields': {
+                        cityKey: {
+                          'mapValue': {
+                            'fields': {
+                              'name': {'stringValue': cleanCity},
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              'updateMask': {
+                'fieldPaths': [
+                  'lastCity',
+                  'lastRole',
+                  'lastExam',
+                  'cities.$cityKey.name',
+                ],
+              },
+            },
+            {
+              'transform': {
+                'document': docPath,
+                'fieldTransforms': [
+                  {
+                    'fieldPath': isTeacher ? 'totalTeachers' : 'totalStudents',
+                    'increment': {'integerValue': '1'},
+                  },
+                  {
+                    'fieldPath': isTeacher
+                        ? 'cities.$cityKey.teachers'
+                        : 'cities.$cityKey.students',
+                    'increment': {'integerValue': '1'},
+                  },
+                  {
+                    'fieldPath': 'updatedAt',
+                    'setToServerValue': 'REQUEST_TIME',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+    } catch (e) {
+      debugPrint('incrementCityMapCounter hatası: $e');
+    }
   }
 }
