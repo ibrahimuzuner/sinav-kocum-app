@@ -591,11 +591,17 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: const Text('Telefonuna hemen bir test bildirimi gönderir'),
                   trailing: const Icon(Icons.play_arrow_rounded, color: Color(0xFF10B981)),
                   onTap: () async {
-                    await settingsProvider.testNotification();
+                    final sent = await settingsProvider.testNotification();
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Test bildirimi gönderildi! 🔔'),
+                        SnackBar(
+                          content: Text(
+                            sent
+                                ? 'Test bildirimi gönderildi! 🔔'
+                                : 'Bildirim izni kapalı. Telefonun Ayarlar > Sınav Koçun > Bildirimler bölümünden izin verip tekrar dene.',
+                          ),
+                          backgroundColor: sent ? null : Colors.orange.shade800,
+                          duration: Duration(seconds: sent ? 3 : 6),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );

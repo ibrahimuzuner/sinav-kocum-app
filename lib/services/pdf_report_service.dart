@@ -586,43 +586,6 @@ class PdfReportService {
     );
   }
 
-  /// PDF Raporunu Aç / Yazdır / PDF Olarak Cihaza Kaydet
-  static Future<void> printOrSavePdf({
-    required UserProfileModel user,
-    required StatisticsPeriod period,
-    required List<QuestionLogModel> periodLogs,
-    required List<StudySessionModel> periodSessions,
-    required List<CourseModel> courses,
-    required List<MockExamModel> mockExams,
-    required int streak,
-  }) async {
-    final pdfBytes = await generateReportPdf(
-      user: user,
-      period: period,
-      periodLogs: periodLogs,
-      periodSessions: periodSessions,
-      courses: courses,
-      mockExams: mockExams,
-      streak: streak,
-    );
-
-    final fileName = 'SinavKocum_Rapor_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.pdf';
-
-    if (kIsWeb) {
-      // Web ve Safari ortamında iframe print kilitlendiği için doğrudan indirme tetiklenir
-      await Printing.sharePdf(
-        bytes: pdfBytes,
-        filename: fileName,
-        subject: '${user.fullName.isNotEmpty ? user.fullName : user.firstName} - Sınav Koçun Analiz Raporu',
-      );
-    } else {
-      await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdfBytes,
-        name: fileName,
-      );
-    }
-  }
-
   /// PDF Raporunu Doğrudan Paylaş (WhatsApp, Drive, Gmail vb.)
   static Future<void> sharePdf({
     required UserProfileModel user,

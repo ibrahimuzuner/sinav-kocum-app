@@ -67,8 +67,9 @@ class SettingsProvider with ChangeNotifier {
     await _updateNotificationSchedule();
   }
 
-  Future<void> testNotification() async {
-    await _notificationService.showInstantNotification(
+  /// Bildirim gönderildiyse true, izin yoksa false döner
+  Future<bool> testNotification() async {
+    return _notificationService.showInstantNotification(
       title: '🎯 Sınav Çalışma Bildirimi',
       body: 'Harika gidiyorsun! Bildirim sistemi başarıyla çalışıyor.',
     );

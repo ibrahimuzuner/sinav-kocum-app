@@ -375,15 +375,6 @@ class StudyProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateCourse(CourseModel updated) async {
-    final index = _courses.indexWhere((c) => c.id == updated.id);
-    if (index != -1) {
-      _courses[index] = updated;
-      await _storage.saveCourses(_courses);
-      notifyListeners();
-    }
-  }
-
   Future<void> deleteCourse(String courseId) async {
     _courses.removeWhere((c) => c.id == courseId);
     _topics.removeWhere((t) => t.courseId == courseId);
@@ -413,15 +404,6 @@ class StudyProvider with ChangeNotifier {
     _topics.add(newTopic);
     await _storage.saveTopics(_topics);
     notifyListeners();
-  }
-
-  Future<void> toggleTopicCompleted(String topicId) async {
-    final index = _topics.indexWhere((t) => t.id == topicId);
-    if (index != -1) {
-      _topics[index] = _topics[index].copyWith(isCompleted: !_topics[index].isCompleted);
-      await _storage.saveTopics(_topics);
-      notifyListeners();
-    }
   }
 
   Future<void> deleteTopic(String topicId) async {
@@ -497,14 +479,6 @@ class StudyProvider with ChangeNotifier {
 
     _studySessions.insert(0, newSession);
     _recordActivity();
-    await _storage.saveStudySessions(_studySessions);
-    notifyListeners();
-    _syncStudySessionsToCloud();
-    syncStudyStatsToCloud();
-  }
-
-  Future<void> deleteStudySession(String id) async {
-    _studySessions.removeWhere((s) => s.id == id);
     await _storage.saveStudySessions(_studySessions);
     notifyListeners();
     _syncStudySessionsToCloud();
@@ -619,11 +593,6 @@ class StudyProvider with ChangeNotifier {
       _syncScheduleItemsToCloud();
       notifyListeners();
     }
-  }
-
-  /// Hafta içi (Pazartesi - Cumartesi) tamamlanmamış telafi görevlerini döndürür
-  List<ScheduleItemModel> getUncompletedWeeklyTasks() {
-    return _scheduleItems.where((i) => i.dayOfWeek < 7 && !i.isCompleted).toList();
   }
 
   /// Pazar günü telafi sekmesinde gösterilecek görevler (tamamlanmamışlar + bu pazar telafi edilenler)

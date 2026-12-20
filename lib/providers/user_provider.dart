@@ -101,10 +101,66 @@ class UserProvider with ChangeNotifier {
   void _loadProfile() {
     _userProfile = _storage.loadUserProfile();
 
-    // Arka planda Firebase'den güncel verileri (üyelik, ödevler, mesajlar vb.) kontrol et
+    // Arka planda oturumu doğrula, sonra Firebase'den güncel verileri çek
     if (_userProfile != null) {
-      syncCloudUserData();
+      _restoreSession();
     }
+  }
+
+  /// Güvenlik güncellemesi nedeniyle oturum kapatıldıysa giriş ekranında gösterilecek mesaj
+  String? sessionMessage;
+
+  /// Uygulama açılışında Firebase oturumunu kontrol eder. Veritabanı artık sadece
+  /// giriş yapmış kullanıcıya açık olduğu için oturum yoksa yeniden giriş gerekir.
+  Future<void> _restoreSession() async {
+    final profile = _userProfile;
+    if (profile == null) return;
+    await _firebaseService.whenReady.timeout(const Duration(seconds: 10), onTimeout: () {});
+    if (!_firebaseService.isInitialized) return; // Firebase başlamadı (çevrimdışı): yerel veriyle devam
+
+    final email = profile.email.trim().toLowerCase();
+    var authEmail = _firebaseService.currentAuthEmail;
+    if (authEmail != null && authEmail != email) {
+      await _firebaseService.signOutAuth();
+      authEmail = null;
+    }
+
+    if (authEmail == null) {
+      // Eski sürümden kalan kayıtlı şifreyle bir kez sessizce giriş yap, sonra şifreyi sil
+      final legacyPwd = _storage.getLegacyAuthPassword();
+      if (legacyPwd != null) {
+        var result = await _firebaseService.verifyPasswordWithFirebaseAuth(email: email, password: legacyPwd);
+        if (result == AuthVerifyResult.userNotFound &&
+            profile.passwordHash == UserProfileModel.hashPassword(email, legacyPwd)) {
+          final err = await _firebaseService.createAuthAccount(email: email, password: legacyPwd);
+          result = err == null ? AuthVerifyResult.valid : AuthVerifyResult.networkError;
+        }
+        if (result == AuthVerifyResult.networkError) return; // İnternet yok: sonraki açılışta tekrar dene
+        await _storage.clearLegacyAuthPassword();
+        if (result == AuthVerifyResult.valid) authEmail = email;
+      }
+    }
+
+    if (authEmail == null) {
+      sessionMessage = 'Güvenlik güncellemesi: Hesabını korumak için lütfen bir kez daha giriş yap. '
+          'Verilerin kayboldu değil, giriş yapınca geri gelecek.';
+      _userProfile = null;
+      await _storage.clearUserProfile();
+      notifyListeners();
+      return;
+    }
+
+    await _afterSignIn();
+  }
+
+  /// Her başarılı girişten sonra: belgeyi bu oturuma bağla, eski güvenlik açığını kapat, verileri eşitle
+  Future<void> _afterSignIn() async {
+    final profile = _userProfile;
+    if (profile == null) return;
+    sessionMessage = null;
+    await _firebaseService.linkAuthUid(profile.id);
+    _firebaseService.closeLegacyDefaultPassword();
+    await syncCloudUserData();
   }
 
   Future<void> syncCloudUserData() async {
@@ -236,11 +292,28 @@ class UserProvider with ChangeNotifier {
     String? schoolName,
     String? gradeLevel,
     String? city,
+    bool emailVerified = false,
   }) async {
     final now = DateTime.now();
     final cleanEmail = email.trim().toLowerCase();
     if (!EmailValidator.isValid(cleanEmail)) {
       return 'Geçersiz e-posta formatı. Lütfen gerçek bir e-posta adresi girin.';
+    }
+
+    // 0. Önce Firebase Authentication hesabı/oturumu (veritabanı sadece giriş yapmış kullanıcıya açık)
+    if (password != null && password.isNotEmpty) {
+      final authErr = await _firebaseService.createAuthAccount(email: cleanEmail, password: password);
+      if (authErr == 'email-already-in-use') {
+        return 'Bu e-posta adresi ($cleanEmail) ile zaten kayıtlı bir hesabınız bulunmaktadır.\n\nLütfen "Giriş Yap" sekmesinden e-posta ve şifrenizle giriş yapın. Şifrenizi hatırlamıyorsanız "Şifremi Unuttum" kullanabilirsiniz.';
+      }
+      if (authErr == 'weak-password') {
+        return 'Şifre çok zayıf. Lütfen en az 6 karakterli bir şifre seçin.';
+      }
+      if (authErr != null) {
+        return 'Hesap oluşturulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin. (Kod: $authErr)';
+      }
+    } else if (_firebaseService.currentAuthEmail != cleanEmail) {
+      return 'Oturum doğrulanamadı. Lütfen tekrar giriş yapmayı deneyin.';
     }
 
     // 1. E-posta adresi sistemde zaten kayıtlı mı kontrol et (Önce yerel, sonra Cloud Firestore)
@@ -254,6 +327,11 @@ class UserProvider with ChangeNotifier {
     }
 
     if (existing != null) {
+      // Bu kayıt denemesinde açılan giriş hesabını geri al: eski profil başkasına ait olabilir
+      if (password != null && password.isNotEmpty) {
+        await _firebaseService.deleteCurrentAuthAccount();
+        await _firebaseService.signOutAuth();
+      }
       if (existing.role != role) {
         final existingRoleText = existing.isTeacher ? 'Öğretmen / Koç' : 'Öğrenci';
         final attemptedRoleText = role == 'teacher' ? 'Öğretmen / Koç' : 'Öğrenci';
@@ -304,7 +382,7 @@ class UserProvider with ChangeNotifier {
       trialEndsAt: now.add(const Duration(days: 60)),
       isPremium: false,
       membershipPlan: '2 Ay Hediye Deneme',
-      isEmailVerified: false,
+      isEmailVerified: emailVerified,
       role: role,
       teacherCode: generatedCode,
       teacherId: linkedTeacherId,
@@ -323,7 +401,7 @@ class UserProvider with ChangeNotifier {
     notifyListeners();
 
     // Cloud Firestore'a kaydet (Arka planda çalışır, arayüzü bekletmez)
-    _firebaseService.syncUserProfile(newProfile).then((success) {
+    _firebaseService.syncUserProfile(newProfile, isNewAccount: true).then((success) {
       if (success) {
         debugPrint('Kullanıcı kaydı Firestore\'a aktarıldı: ${newProfile.email} (${newProfile.role})');
       }
@@ -336,14 +414,11 @@ class UserProvider with ChangeNotifier {
       );
     }
 
-    // Resmi e-posta doğrulama linki gönder
+    // Resmi e-posta doğrulama linki gönder (oturum zaten açık; şifre saklanmaz)
     if (password != null && password.isNotEmpty) {
-      await _storage.setLastAuthPassword(password);
-      _firebaseService.sendVerificationEmail(
-        email: newProfile.email,
-        password: password,
-      );
+      _firebaseService.sendVerificationEmail(email: newProfile.email);
     }
+    _firebaseService.closeLegacyDefaultPassword();
     return null;
   }
 
@@ -510,15 +585,12 @@ class UserProvider with ChangeNotifier {
     );
   }
 
-  Future<bool> sendVerificationEmail([String? password]) async {
+  Future<bool> sendVerificationEmail() async {
     if (_userProfile == null) return false;
-    return await _firebaseService.sendVerificationEmail(
-      email: _userProfile!.email,
-      password: password ?? '',
-    );
+    return await _firebaseService.sendVerificationEmail(email: _userProfile!.email);
   }
 
-  Future<bool> checkEmailVerification([String? password]) async {
+  Future<bool> checkEmailVerification() async {
     if (_userProfile == null) return false;
 
     // 1. Önce Firestore bulutundaki güncel onay durumuna bak (Admin paneli / Konsol onayı)
@@ -530,14 +602,8 @@ class UserProvider with ChangeNotifier {
       }
     } catch (_) {}
 
-    // 2. Firebase Auth e-posta doğrulama linkine tıklandı mı kontrol et
-    final pwd = (password != null && password.isNotEmpty)
-        ? password
-        : (_storage.getLastAuthPassword() ?? '');
-    final isVerified = await _firebaseService.checkEmailVerified(
-      email: _userProfile!.email,
-      password: pwd,
-    );
+    // 2. Firebase Auth e-posta doğrulama linkine tıklandı mı kontrol et (açık oturum üzerinden)
+    final isVerified = await _firebaseService.checkEmailVerified(email: _userProfile!.email);
     if (isVerified && !_userProfile!.isEmailVerified) {
       await setEmailVerified(true);
     }
@@ -545,90 +611,79 @@ class UserProvider with ChangeNotifier {
   }
 
   List<UserProfileModel> get savedProfiles => _storage.loadAllUserProfiles();
-  String? get lastSocialEmail => _storage.getLastSocialEmail();
 
   UserProfileModel? findProfileByEmail(String email) {
     return _storage.findProfileByEmail(email);
   }
 
-  Future<void> loginAsUser(UserProfileModel profile) async {
-    _userProfile = profile;
-    await _storage.saveUserProfile(profile);
-    notifyListeners();
-
-    _firebaseService.syncUserProfile(profile);
-    syncCloudUserData();
-  }
-
-  /// E-posta ve şifre ile giriş yap (Firebase Auth + tuzlanmış SHA-256 şifre özeti doğrulamalı)
+  /// E-posta ve şifre ile giriş yap (Firebase Auth oturumu; çevrimdışıysa yerel şifre özeti)
   Future<bool> loginWithEmail({
     required String email,
     required String password,
   }) async {
     final cleanEmail = email.toLowerCase().trim();
     lastLoginMessage = null;
+    sessionMessage = null;
     if (password.isEmpty) return false;
     final inputHash = UserProfileModel.hashPassword(cleanEmail, password);
 
-    // 1. Önce buluttan veya yerel hafızadan profili bul
-    UserProfileModel? profile;
-    bool fetchedFromCloud = false;
-    try {
-      profile = await _firebaseService.fetchProfileByEmail(cleanEmail);
-      if (profile != null) fetchedFromCloud = true;
-    } catch (e) {
-      debugPrint('Cloud profil getirme hatası (yerel deneniyor): $e');
-    }
-    profile ??= _storage.findProfileByEmail(cleanEmail);
-    if (profile == null) return false;
-
-    // 2. Firebase Auth ile şifreyi sunucu tarafında doğrula
-    final authResult = await _firebaseService.verifyPasswordWithFirebaseAuth(
+    // 1. Önce Firebase Auth ile şifreyi sunucuda doğrula (başarılıysa oturum açılır)
+    var authResult = await _firebaseService.verifyPasswordWithFirebaseAuth(
       email: cleanEmail,
       password: password,
     );
-
     if (authResult == AuthVerifyResult.wrongPassword) {
       return false;
     }
 
-    if (authResult == AuthVerifyResult.valid) {
-      // Sunucu şifreyi doğruladı; profilde passwordHash yoksa güncelleyelim
-      if (profile.passwordHash != inputHash) {
-        profile = profile.copyWith(passwordHash: inputHash);
-        _firebaseService.syncUserProfile(profile);
-      }
-    } else {
-      // userNotFound (eski/legacy hesap) veya networkError (çevrimdışı)
-      final storedHash = profile.passwordHash;
-      if (storedHash != null && storedHash.isNotEmpty) {
-        if (storedHash != inputHash) {
-          return false;
-        }
+    UserProfileModel? profile = _storage.findProfileByEmail(cleanEmail);
+
+    if (authResult != AuthVerifyResult.valid) {
+      // userNotFound (eski/legacy hesap) veya networkError (çevrimdışı): yerel şifre özetine bak
+      final storedHash = profile?.passwordHash;
+      if (profile == null || storedHash == null || storedHash.isEmpty) {
         if (authResult == AuthVerifyResult.userNotFound) {
-          _firebaseService.registerFirebaseAuthAccount(email: cleanEmail, password: password);
+          // GÜVENLİK: Şifresi hiç tanımlanmamış hesapta girilen şifreyi KABUL ETME.
+          // E-postanın gerçek sahibine şifre belirleme bağlantısı gönder.
+          final err = await _firebaseService.sendPasswordSetupEmail(cleanEmail);
+          lastLoginMessage = err == null
+              ? 'Bu hesap için henüz şifre belirlenmemiş. $cleanEmail adresine şifre belirleme bağlantısı gönderdik. '
+                'E-postadaki bağlantıyla şifreni belirleyip tekrar giriş yapabilirsin. Gmail hesabıysa "Google ile Giriş Yap" da kullanabilirsin.'
+              : 'Bu hesap için henüz şifre belirlenmemiş. "Şifremi Unuttum" ile şifre belirleyebilir veya Gmail hesabıysa "Google ile Giriş Yap" kullanabilirsin.';
         }
-      } else if (authResult == AuthVerifyResult.userNotFound && fetchedFromCloud) {
-        // GÜVENLİK: Şifresi hiç tanımlanmamış hesapta girilen şifreyi KABUL ETME.
-        // (Eskiden ilk yazılan şifre kabul ediliyordu; e-postayı bilen herkes hesaba girebiliyordu.)
-        // Bunun yerine e-postanın gerçek sahibine şifre belirleme bağlantısı gönder.
-        final err = await _firebaseService.sendPasswordSetupEmail(cleanEmail);
-        lastLoginMessage = err == null
-            ? 'Bu hesap için henüz şifre belirlenmemiş. $cleanEmail adresine şifre belirleme bağlantısı gönderdik. '
-              'E-postadaki bağlantıyla şifreni belirleyip tekrar giriş yapabilirsin. Gmail hesabıysa "Google ile Giriş Yap" da kullanabilirsin.'
-            : 'Bu hesap için henüz şifre belirlenmemiş. "Şifremi Unuttum" ile şifre belirleyebilir veya Gmail hesabıysa "Google ile Giriş Yap" kullanabilirsin.';
         return false;
-      } else {
-        // Çevrimdışı ve hiç şifre hash'i yok -> güvenlik gereği reddet
+      }
+      if (storedHash != inputHash) return false;
+      if (authResult == AuthVerifyResult.userNotFound) {
+        // Eski hesabı Firebase Auth'a taşı (oturum da açılır)
+        final err = await _firebaseService.createAuthAccount(email: cleanEmail, password: password);
+        if (err == null) authResult = AuthVerifyResult.valid;
+      }
+    }
+
+    if (authResult == AuthVerifyResult.valid) {
+      // Oturum açık: güncel profili buluttan al
+      try {
+        final cloudProfile = await _firebaseService.fetchProfileByEmail(cleanEmail);
+        if (cloudProfile != null) profile = cloudProfile;
+      } catch (e) {
+        debugPrint('Cloud profil getirme hatası (yerel kullanılıyor): $e');
+      }
+      if (profile == null) {
+        await _firebaseService.signOutAuth();
+        lastLoginMessage = 'Bu e-posta ile bir kullanıcı profili bulunamadı. Lütfen "Kayıt Ol" sekmesinden hesap oluşturun.';
         return false;
       }
     }
 
-    await _storage.setLastAuthPassword(password);
+    // Yerel (çevrimdışı) giriş için sadece şifre özeti tutulur; şifrenin kendisi saklanmaz
+    profile = profile!.copyWith(passwordHash: inputHash);
     _userProfile = profile;
     await _storage.saveUserProfile(profile);
     notifyListeners();
-    syncCloudUserData();
+    if (authResult == AuthVerifyResult.valid) {
+      _afterSignIn();
+    }
     return true;
   }
 
@@ -640,6 +695,9 @@ class UserProvider with ChangeNotifier {
   /// Apple veya Google ile doğrudan giriş yapma (Eğer kayıtlıysa)
   Future<bool> loginWithSocialEmail(String email) async {
     final cleanEmail = email.trim().toLowerCase();
+    // Sosyal giriş servisi Firebase oturumunu açmış olmalı; e-posta oradan gelir
+    if (_firebaseService.currentAuthEmail != cleanEmail) return false;
+    sessionMessage = null;
     await _storage.setLastSocialEmail(cleanEmail);
 
     // 1. Önce Firestore bulutundan ara
@@ -649,20 +707,20 @@ class UserProvider with ChangeNotifier {
         _userProfile = cloudProfile;
         await _storage.saveUserProfile(cloudProfile);
         notifyListeners();
-        syncCloudUserData();
+        _afterSignIn();
         return true;
       }
     } catch (e) {
       debugPrint('Sosyal giriş bulut sorgulama hatası: $e');
     }
 
-    // 2. Çevrimdışı fallback: Yerelde ara
+    // 2. Bulutta yoksa yerelde ara
     final existing = _storage.findProfileByEmail(cleanEmail);
     if (existing != null) {
       _userProfile = existing;
       await _storage.saveUserProfile(existing);
       notifyListeners();
-      syncCloudUserData();
+      _afterSignIn();
       return true;
     }
 
@@ -682,11 +740,12 @@ class UserProvider with ChangeNotifier {
     await _storage.setLastSocialEmail(cleanEmail);
 
     // Zaten kayıtlıysa yeni kopya oluşturma, mevcut olanı aktifleştir
-    final existing = _storage.findProfileByEmail(cleanEmail) ?? await _firebaseService.fetchProfileByEmail(cleanEmail);
+    final existing = await _firebaseService.fetchProfileByEmail(cleanEmail) ?? _storage.findProfileByEmail(cleanEmail);
     if (existing != null) {
       _userProfile = existing;
       await _storage.saveUserProfile(existing);
       notifyListeners();
+      _afterSignIn();
       return existing;
     }
 
@@ -733,8 +792,12 @@ class UserProvider with ChangeNotifier {
       targetNet: isTeacher ? 0.0 : (defDept?.targetNet ?? 75.0),
       role: role,
       teacherCodeInput: teacherCodeInput,
+      emailVerified: true, // Google/Apple e-postayı zaten doğruladı
     );
-
+    if (_userProfile == null) {
+      throw StateError('Sosyal kayıt tamamlanamadı');
+    }
+    _afterSignIn();
     return _userProfile!;
   }
 
@@ -757,27 +820,15 @@ class UserProvider with ChangeNotifier {
   Future<bool> deleteUserAccount(String userId, {String? email}) async {
     final success = await _firebaseService.deleteUser(userId, email: email);
     if (success && _userProfile != null && _userProfile!.id == userId) {
+      // Kendi hesabını siliyorsa giriş hesabını (Firebase Auth) da sil
+      await _firebaseService.deleteCurrentAuthAccount();
       await logout();
     }
     return success;
   }
 
-  /// Süper Yönetici için kullanıcının rolünü değiştirir
-  Future<bool> changeUserRole(String userId, String newRole, {String? email}) async {
-    final success = await _firebaseService.updateUserRole(
-      userId: userId,
-      newRole: newRole,
-      email: email,
-    );
-    if (success && _userProfile != null && _userProfile!.id == userId) {
-      _userProfile = _userProfile!.copyWith(role: newRole);
-      await _storage.saveUserProfile(_userProfile!);
-      notifyListeners();
-    }
-    return success;
-  }
-
   Future<void> logout() async {
+    await _firebaseService.signOutAuth();
     _userProfile = null;
     await _storage.clearUserProfile();
     notifyListeners();

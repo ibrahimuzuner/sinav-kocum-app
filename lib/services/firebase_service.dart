@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -61,6 +63,42 @@ class AppFirebaseService {
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
+  /// Firebase başlatma denemesi bittiğinde (başarılı ya da değil) tamamlanır.
+  /// Oturum gerektiren istekler bunu bekler; aksi halde açılışta ilk istekler
+  /// kimliksiz gider ve veritabanı kuralları tarafından reddedilir.
+  final Completer<void> _readyCompleter = Completer<void>();
+  Future<void> get whenReady => _readyCompleter.future;
+
+  /// main.dart Firebase başlatmayı bitirdiğinde (hata olsa bile) çağırır
+  void markReady() {
+    if (!_readyCompleter.isCompleted) _readyCompleter.complete();
+  }
+
+  fb_auth.FirebaseAuth? get _auth =>
+      Firebase.apps.isNotEmpty ? fb_auth.FirebaseAuth.instance : null;
+
+  /// Giriş yapmış Firebase Authentication kullanıcısının kimliği (yoksa null)
+  String? get currentAuthUid => _auth?.currentUser?.uid;
+
+  /// Giriş yapmış Firebase Authentication kullanıcısının e-postası (yoksa null)
+  String? get currentAuthEmail => _auth?.currentUser?.email?.trim().toLowerCase();
+
+  static const Map<String, String> _jsonHeaders = {'Content-Type': 'application/json'};
+
+  /// Firestore REST istekleri için kimlik bilgili başlıklar
+  Future<Map<String, String>> _authHeaders() async {
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    try {
+      final token = await _auth?.currentUser?.getIdToken();
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    } catch (e) {
+      debugPrint('ID token alınamadı: $e');
+    }
+    return headers;
+  }
+
   FirebaseFirestore? _firestore;
 
   /// Kod karşılaştırması için Türkçe karakter ve boşluk/tire farklarını temizler
@@ -101,6 +139,13 @@ class AppFirebaseService {
       if (Firebase.apps.isNotEmpty) {
         _firestore = FirebaseFirestore.instance;
         _isInitialized = true;
+        // Kayıtlı oturumun (telefon/tarayıcı hafızasından) geri yüklenmesini bekle
+        try {
+          await fb_auth.FirebaseAuth.instance
+              .authStateChanges()
+              .first
+              .timeout(const Duration(seconds: 3));
+        } catch (_) {}
         debugPrint('AppFirebaseService: Firebase Firestore başarıyla bağlandı ve hazır.');
       } else {
         debugPrint('AppFirebaseService: Henüz Firebase başlatılmamış (REST API devrede).');
@@ -135,7 +180,7 @@ class AppFirebaseService {
       final restFields = _toFirestoreRestFields(fields);
       final resp = await http.patch(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
         body: jsonEncode({'fields': restFields}),
       );
       return resp.statusCode == 200 || resp.statusCode == 201;
@@ -146,7 +191,10 @@ class AppFirebaseService {
   }
 
   /// Öğrenci veya Öğretmen profilini Firebase Cloud Firestore'a senkronize eder.
-  Future<bool> syncUserProfile(UserProfileModel profile) async {
+  ///
+  /// [isNewAccount] sadece ilk kayıtta true olmalı: üyelik/rol/deneme süresi gibi
+  /// alanları yalnızca yönetici değiştirebilir, bu yüzden normal güncellemelerde gönderilmez.
+  Future<bool> syncUserProfile(UserProfileModel profile, {bool isNewAccount = false}) async {
     final cleanEmail = profile.email.toLowerCase().trim();
     final docData = <String, dynamic>{
       'id': profile.id,
@@ -160,18 +208,13 @@ class AppFirebaseService {
       'targetScore': profile.targetScore,
       'targetNet': profile.targetNet,
       'dailyTargetHours': profile.dailyTargetHours,
-      'isPremium': profile.isPremium,
-      'membershipPlan': profile.membershipPlan,
       'isEmailVerified': profile.isEmailVerified,
       'coachNote': profile.coachNote ?? '',
       'coachNoteUpdatedAt': profile.coachNoteUpdatedAt?.toIso8601String() ?? '',
-      'createdAt': profile.createdAt.toIso8601String(),
-      'role': profile.role,
       'teacherCode': profile.teacherCode ?? '',
       'teacherId': profile.teacherId ?? '',
       'teacherName': profile.teacherName ?? '',
       'teacherEmail': profile.teacherEmail ?? '',
-      'trialEndsAt': profile.effectiveTrialEndDate.toIso8601String(),
       if (profile.studyStatsJson != null) 'studyStatsJson': profile.studyStatsJson,
       if (profile.assignmentsJson != null) 'assignmentsJson': profile.assignmentsJson,
       if (profile.messagesJson != null) 'messagesJson': profile.messagesJson,
@@ -188,6 +231,14 @@ class AppFirebaseService {
       if (profile.gradeLevel != null) 'gradeLevel': profile.gradeLevel,
       // passwordHash buluta YÜKLENMEZ: şifre doğrulaması Firebase Authentication ile yapılıyor.
       'platform': kIsWeb ? 'web' : 'mobile',
+      if (currentAuthUid != null && currentAuthEmail == cleanEmail) 'authUid': currentAuthUid,
+      if (isNewAccount) ...{
+        'isPremium': profile.isPremium,
+        'membershipPlan': profile.membershipPlan,
+        'createdAt': profile.createdAt.toIso8601String(),
+        'role': profile.role,
+        'trialEndsAt': profile.effectiveTrialEndDate.toIso8601String(),
+      },
     };
 
     // 1. Önce Firestore SDK ile dene
@@ -207,12 +258,12 @@ class AppFirebaseService {
             'userId': profile.id,
             'email': cleanEmail,
             'fullName': profile.fullName,
-            'role': profile.role,
             'teacherCode': profile.teacherCode ?? '',
             'teacherId': profile.teacherId ?? '',
             'targetDepartment': profile.targetDepartment,
-            'isPremium': profile.isPremium,
             'isEmailVerified': profile.isEmailVerified,
+            if (isNewAccount) 'role': profile.role,
+            if (isNewAccount) 'isPremium': profile.isPremium,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
         }
@@ -235,7 +286,7 @@ class AppFirebaseService {
       final restFields = _toFirestoreRestFields(docData);
       final resp = await http.patch(
         userUri,
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
         body: jsonEncode({'fields': restFields}),
       );
 
@@ -245,19 +296,19 @@ class AppFirebaseService {
           'userId': profile.id,
           'email': cleanEmail,
           'fullName': profile.fullName,
-          'role': profile.role,
           'teacherCode': profile.teacherCode ?? '',
           'teacherId': profile.teacherId ?? '',
           'targetDepartment': profile.targetDepartment,
-          'isPremium': profile.isPremium,
           'isEmailVerified': profile.isEmailVerified,
+          if (isNewAccount) 'role': profile.role,
+          if (isNewAccount) 'isPremium': profile.isPremium,
         };
         final emailMask = emailData.keys.map((k) => 'updateMask.fieldPaths=$k').join('&');
         final emailUri = Uri.parse('$_restBaseUrl/user_emails/$emailDocId?$emailMask&key=$_apiKey');
         final emailFields = _toFirestoreRestFields(emailData);
         await http.patch(
           emailUri,
-          headers: {'Content-Type': 'application/json'},
+          headers: await _authHeaders(),
           body: jsonEncode({'fields': emailFields}),
         );
       }
@@ -317,7 +368,7 @@ class AppFirebaseService {
     try {
       final emailDocId = cleanEmail.replaceAll('.', '_');
       final emailUri = Uri.parse('$_restBaseUrl/user_emails/$emailDocId?key=$_apiKey');
-      final emailResp = await http.get(emailUri);
+      final emailResp = await http.get(emailUri, headers: await _authHeaders());
 
       if (emailResp.statusCode == 200) {
         final emailData = jsonDecode(emailResp.body) as Map<String, dynamic>;
@@ -326,7 +377,7 @@ class AppFirebaseService {
 
         if (userId != null && userId.isNotEmpty) {
           final userUri = Uri.parse('$_restBaseUrl/users/$userId?key=$_apiKey');
-          final userResp = await http.get(userUri);
+          final userResp = await http.get(userUri, headers: await _authHeaders());
           if (userResp.statusCode == 200) {
             final userData = jsonDecode(userResp.body) as Map<String, dynamic>;
             final flatUser = _flattenFirestoreFields(userData['fields'] as Map<String, dynamic>? ?? {});
@@ -364,7 +415,7 @@ class AppFirebaseService {
 
     try {
       final userUri = Uri.parse('$_restBaseUrl/users/$userId?key=$_apiKey');
-      final resp = await http.get(userUri);
+      final resp = await http.get(userUri, headers: await _authHeaders());
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         return _flattenFirestoreFields(data['fields'] as Map<String, dynamic>? ?? {});
@@ -411,7 +462,7 @@ class AppFirebaseService {
 
     try {
       final uri = Uri.parse('$_restBaseUrl/users?pageSize=500&key=$_apiKey');
-      final resp = await http.get(uri);
+      final resp = await http.get(uri, headers: await _authHeaders());
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final docs = data['documents'] as List? ?? [];
@@ -595,7 +646,7 @@ class AppFirebaseService {
       );
       final resp = await http.patch(
         emailUri,
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
         body: jsonEncode({
           'fields': _toFirestoreRestFields({
             'email': cleanEmail,
@@ -638,7 +689,7 @@ class AppFirebaseService {
       }
 
       final uri = Uri.parse('$_restBaseUrl/user_emails/$emailDocId?key=$_apiKey');
-      final resp = await http.get(uri);
+      final resp = await http.get(uri, headers: await _authHeaders());
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final flat = _flattenFirestoreFields(data['fields'] as Map<String, dynamic>? ?? {});
@@ -1114,7 +1165,7 @@ class AppFirebaseService {
           );
           await http.patch(
             emailUri,
-            headers: {'Content-Type': 'application/json'},
+            headers: await _authHeaders(),
             body: jsonEncode({
               'fields': {
                 'isPremium': {'booleanValue': isPremium},
@@ -1142,92 +1193,87 @@ class AppFirebaseService {
     });
   }
 
-  /// Firebase Auth ile e-posta ve şifre doğrular
+  /// Firebase Auth ile e-posta ve şifre doğrular ve başarılıysa oturum açar.
+  /// Oturum açılınca veritabanı istekleri bu kullanıcının kimliğiyle gider.
   Future<AuthVerifyResult> verifyPasswordWithFirebaseAuth({
     required String email,
     required String password,
   }) async {
+    await whenReady.timeout(const Duration(seconds: 8), onTimeout: () {});
+    final auth = _auth;
+    if (auth == null) return AuthVerifyResult.networkError;
     try {
-      final signInUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$_apiKey');
-      final resp = await http.post(
-        signInUri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'email': email.trim(),
-          'password': password,
-          'returnSecureToken': true,
-        }),
-      ).timeout(const Duration(seconds: 10));
-
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      if (resp.statusCode == 200 && data['idToken'] != null) {
-        return AuthVerifyResult.valid;
+      await auth
+          .signInWithEmailAndPassword(email: email.trim().toLowerCase(), password: password)
+          .timeout(const Duration(seconds: 15));
+      return AuthVerifyResult.valid;
+    } on fb_auth.FirebaseAuthException catch (e) {
+      debugPrint('signInWithEmailAndPassword hatası: ${e.code}');
+      switch (e.code) {
+        case 'user-not-found':
+          return AuthVerifyResult.userNotFound;
+        case 'wrong-password':
+        case 'invalid-credential':
+        case 'invalid-login-credentials':
+        case 'invalid-email':
+        case 'user-disabled':
+        case 'too-many-requests':
+          return AuthVerifyResult.wrongPassword;
+        default:
+          return AuthVerifyResult.networkError;
       }
-      final errMsg = (data['error']?['message'] ?? '').toString().toUpperCase();
-      if (errMsg.contains('EMAIL_NOT_FOUND')) {
-        return AuthVerifyResult.userNotFound;
-      }
-      if (errMsg.contains('INVALID_PASSWORD') ||
-          errMsg.contains('INVALID_LOGIN_CREDENTIALS') ||
-          errMsg.contains('USER_DISABLED') ||
-          errMsg.contains('TOO_MANY_ATTEMPTS')) {
-        return AuthVerifyResult.wrongPassword;
-      }
-      return AuthVerifyResult.networkError;
     } catch (e) {
       debugPrint('verifyPasswordWithFirebaseAuth hatası: $e');
       return AuthVerifyResult.networkError;
     }
   }
 
-  /// Google / Apple ID token'ını Firebase Authentication ile doğrular.
-  /// Başarılıysa sağlayıcının onayladığı e-posta ve Firebase oturum bilgileri döner.
   /// Son başarısız sosyal giriş denemesinde Firebase'in döndürdüğü hata kodu
   String? lastIdpError;
 
+  /// Google / Apple ID token'ı ile Firebase Authentication oturumu açar.
+  /// Başarılıysa sağlayıcının onayladığı e-posta ve oturum bilgileri döner.
   Future<IdpSignInResult?> signInWithIdpToken({
     required String providerId,
     required String idToken,
     String? rawNonce,
   }) async {
     lastIdpError = null;
+    await whenReady.timeout(const Duration(seconds: 8), onTimeout: () {});
+    final auth = _auth;
+    if (auth == null) {
+      lastIdpError = 'FIREBASE_NOT_READY';
+      return null;
+    }
     try {
-      final uri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$_apiKey');
-      final resp = await http.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'postBody': 'id_token=${Uri.encodeQueryComponent(idToken)}&providerId=$providerId'
-              '${rawNonce != null ? '&nonce=${Uri.encodeQueryComponent(rawNonce)}' : ''}',
-          'requestUri': 'http://localhost',
-          'returnIdpCredential': true,
-          'returnSecureToken': true,
-        }),
-      ).timeout(const Duration(seconds: 15));
+      final fb_auth.AuthCredential credential = providerId == 'apple.com'
+          ? fb_auth.OAuthProvider('apple.com').credential(idToken: idToken, rawNonce: rawNonce)
+          : fb_auth.GoogleAuthProvider.credential(idToken: idToken);
 
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      if (resp.statusCode != 200 || data['idToken'] == null) {
-        lastIdpError = (data['error']?['message'] ?? 'HTTP ${resp.statusCode}').toString();
-        debugPrint('signInWithIdp hatası: $lastIdpError');
-        return null;
-      }
+      final result = await auth.signInWithCredential(credential).timeout(const Duration(seconds: 20));
+      final user = result.user;
+      final email = (user?.email ?? '').trim().toLowerCase();
 
-      final email = (data['email'] ?? '').toString().trim().toLowerCase();
       // Sağlayıcının onaylamadığı e-posta ile hesaba bağlanma
-      if (email.isEmpty || data['emailVerified'] == false) {
+      // (Apple e-postaları her zaman Apple tarafından doğrulanmıştır.)
+      if (user == null || email.isEmpty || (providerId == 'google.com' && !user.emailVerified)) {
         lastIdpError = 'EMAIL_MISSING_OR_UNVERIFIED';
-        debugPrint('signInWithIdp: e-posta doğrulanmamış veya boş');
+        await auth.signOut();
         return null;
       }
 
       return IdpSignInResult(
         email: email,
-        localId: (data['localId'] ?? '').toString(),
-        idToken: data['idToken'].toString(),
-        refreshToken: (data['refreshToken'] ?? '').toString(),
-        displayName: data['displayName']?.toString(),
-        isNewUser: data['isNewUser'] == true,
+        localId: user.uid,
+        idToken: await user.getIdToken() ?? '',
+        refreshToken: user.refreshToken ?? '',
+        displayName: user.displayName,
+        isNewUser: result.additionalUserInfo?.isNewUser ?? false,
       );
+    } on fb_auth.FirebaseAuthException catch (e) {
+      lastIdpError = '${e.code}${e.message != null ? ' - ${e.message}' : ''}';
+      debugPrint('signInWithCredential hatası: $lastIdpError');
+      return null;
     } catch (e) {
       lastIdpError = e.toString();
       debugPrint('signInWithIdpToken hatası: $e');
@@ -1235,37 +1281,59 @@ class AppFirebaseService {
     }
   }
 
-  /// Eski (legacy) Firestore hesabını Firebase Auth'a kaydeder
+  /// E-posta/şifre ile Firebase Auth hesabı açar ve oturumu başlatır.
+  /// Başarılıysa null, değilse Firebase hata kodunu döner
+  /// (ör. 'email-already-in-use', 'weak-password', 'network-request-failed').
+  Future<String?> createAuthAccount({
+    required String email,
+    required String password,
+  }) async {
+    await whenReady.timeout(const Duration(seconds: 8), onTimeout: () {});
+    final auth = _auth;
+    if (auth == null) return 'network-request-failed';
+    try {
+      await auth
+          .createUserWithEmailAndPassword(email: email.trim().toLowerCase(), password: password)
+          .timeout(const Duration(seconds: 15));
+      return null;
+    } on fb_auth.FirebaseAuthException catch (e) {
+      debugPrint('createUserWithEmailAndPassword hatası: ${e.code}');
+      return e.code;
+    } catch (e) {
+      debugPrint('createAuthAccount hatası: $e');
+      return 'network-request-failed';
+    }
+  }
+
+  /// Eski (legacy) Firestore hesabını Firebase Auth'a kaydeder ve oturum açar
   Future<bool> registerFirebaseAuthAccount({
     required String email,
     required String password,
   }) async {
-    try {
-      final signUpUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$_apiKey');
-      final resp = await http.post(
-        signUpUri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'email': email.trim(),
-          'password': password,
-          'returnSecureToken': true,
-        }),
-      ).timeout(const Duration(seconds: 10));
-      return resp.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
+    return await createAuthAccount(email: email, password: password) == null;
   }
 
   /// Şifresi hiç tanımlanmamış hesaplar için (ör. eski Google/Apple girişiyle açılmış):
   /// rastgele bir şifreyle Firebase Auth kaydı oluşturur (veya mevcut kaydı kullanır) ve
   /// e-posta adresine şifre belirleme bağlantısı gönderir. Böylece şifreyi sadece
   /// e-postanın gerçek sahibi belirleyebilir. Başarılıysa null döner.
+  /// Not: Bu cihazda o hesapla oturum AÇILMAZ (REST ile yapılır).
   Future<String?> sendPasswordSetupEmail(String email) async {
     final rnd = Random.secure();
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%';
     final randomPassword = List.generate(32, (_) => chars[rnd.nextInt(chars.length)]).join();
-    await registerFirebaseAuthAccount(email: email, password: randomPassword);
+    try {
+      final signUpUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$_apiKey');
+      await http.post(
+        signUpUri,
+        headers: _jsonHeaders,
+        body: jsonEncode({
+          'email': email.trim().toLowerCase(),
+          'password': randomPassword,
+          'returnSecureToken': false,
+        }),
+      ).timeout(const Duration(seconds: 10));
+    } catch (_) {}
     return sendPasswordResetEmail(email);
   }
 
@@ -1275,7 +1343,7 @@ class AppFirebaseService {
       final oobUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$_apiKey');
       final resp = await http.post(
         oobUri,
-        headers: {'Content-Type': 'application/json'},
+        headers: _jsonHeaders,
         body: jsonEncode({
           'requestType': 'PASSWORD_RESET',
           'email': email.trim(),
@@ -1295,104 +1363,97 @@ class AppFirebaseService {
     }
   }
 
-  /// Firebase Auth üzerinden e-posta doğrulama linki gönderir (Evrensel HTTP)
-  Future<bool> sendVerificationEmail({
-    required String email,
-    required String password,
-  }) async {
+  /// Oturum açmış kullanıcıya e-posta doğrulama bağlantısı gönderir.
+  /// (Eskiden şifre bilinmiyorsa sabit bir şifreyle hesap açılıyordu; bu güvenlik
+  /// açığıydı ve kaldırıldı.)
+  Future<bool> sendVerificationEmail({required String email}) async {
     try {
-      final cleanEmail = email.trim();
-      final pwd = password.isNotEmpty ? password : 'S1navKocum2026!';
-
-      String? idToken;
-      final signUpUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$_apiKey');
-      final signUpResp = await http.post(
-        signUpUri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'email': cleanEmail,
-          'password': pwd,
-          'returnSecureToken': true,
-        }),
-      );
-
-      final signUpData = jsonDecode(signUpResp.body) as Map<String, dynamic>;
-      idToken = signUpData['idToken'] as String?;
-
-      if (idToken == null) {
-        final signInUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$_apiKey');
-        final signInResp = await http.post(
-          signInUri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'email': cleanEmail,
-            'password': pwd,
-            'returnSecureToken': true,
-          }),
-        );
-        final signInData = jsonDecode(signInResp.body) as Map<String, dynamic>;
-        idToken = signInData['idToken'] as String?;
-      }
-
-      if (idToken != null) {
-        final oobUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$_apiKey');
-        final oobResp = await http.post(
-          oobUri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'requestType': 'VERIFY_EMAIL',
-            'idToken': idToken,
-          }),
-        );
-        debugPrint('Firebase sendVerificationEmail yanıtı: ${oobResp.statusCode}');
-        return oobResp.statusCode == 200;
-      }
+      final user = _auth?.currentUser;
+      if (user == null) return false;
+      if ((user.email ?? '').trim().toLowerCase() != email.trim().toLowerCase()) return false;
+      if (user.emailVerified) return true;
+      await user.sendEmailVerification();
+      return true;
     } catch (e) {
       debugPrint('sendVerificationEmail hatası: $e');
     }
     return false;
   }
 
-  /// Öğrencinin e-postayı onaylayıp onaylamadığını kontrol eder
-  Future<bool> checkEmailVerified({
-    required String email,
-    required String password,
-  }) async {
+  /// Oturum açmış kullanıcının e-postasını onaylayıp onaylamadığını kontrol eder
+  Future<bool> checkEmailVerified({required String email}) async {
     try {
-      final cleanEmail = email.trim();
-      final pwd = password.isNotEmpty ? password : 'S1navKocum2026!';
-
-      final signInUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$_apiKey');
-      final signInResp = await http.post(
-        signInUri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'email': cleanEmail,
-          'password': pwd,
-          'returnSecureToken': true,
-        }),
-      );
-
-      final signInData = jsonDecode(signInResp.body) as Map<String, dynamic>;
-      final idToken = signInData['idToken'] as String?;
-
-      if (idToken != null) {
-        final lookupUri = Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=$_apiKey');
-        final lookupResp = await http.post(
-          lookupUri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'idToken': idToken}),
-        );
-        final lookupData = jsonDecode(lookupResp.body) as Map<String, dynamic>;
-        final users = lookupData['users'] as List?;
-        if (users != null && users.isNotEmpty) {
-          return users.first['emailVerified'] as bool? ?? false;
-        }
-      }
+      final user = _auth?.currentUser;
+      if (user == null) return false;
+      if ((user.email ?? '').trim().toLowerCase() != email.trim().toLowerCase()) return false;
+      await user.reload();
+      return _auth?.currentUser?.emailVerified ?? false;
     } catch (e) {
       debugPrint('checkEmailVerified hatası: $e');
     }
     return false;
+  }
+
+  /// Firebase Auth oturumunu kapatır
+  Future<void> signOutAuth() async {
+    try {
+      await _auth?.signOut();
+    } catch (e) {
+      debugPrint('signOut hatası: $e');
+    }
+  }
+
+  /// Oturumdaki Firebase Auth hesabını kalıcı olarak siler (hesap silme için)
+  Future<void> deleteCurrentAuthAccount() async {
+    try {
+      await _auth?.currentUser?.delete();
+    } catch (e) {
+      // Uzun süredir oturum açıksa Firebase yeniden giriş ister; veri yine de silinmiştir.
+      debugPrint('Auth hesabı silinemedi: $e');
+    }
+  }
+
+  /// Eski sürümdeki "doğrulama e-postası gönder" butonu, şifresi olmayan hesaplar için
+  /// herkesin bilebileceği sabit bir şifreyle Firebase hesabı açıyordu. Oturum açan
+  /// kullanıcının hesabında bu şifre hâlâ geçerliyse rastgele bir şifreyle değiştirir.
+  /// Her hesap için cihazda bir kez kontrol edilir.
+  static const String _legacyDefaultPassword = 'S1navKocum2026!';
+
+  Future<void> closeLegacyDefaultPassword() async {
+    final user = _auth?.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) return;
+    if (!user.providerData.any((p) => p.providerId == 'password')) return;
+    final flagKey = 'legacy_pw_checked_${user.uid}';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(flagKey) == true) return;
+      try {
+        await user.reauthenticateWithCredential(
+          fb_auth.EmailAuthProvider.credential(email: email, password: _legacyDefaultPassword),
+        );
+      } on fb_auth.FirebaseAuthException catch (e) {
+        if (e.code == 'network-request-failed' || e.code == 'too-many-requests') return;
+        // Varsayılan şifre geçerli değil: hesap güvende
+        await prefs.setBool(flagKey, true);
+        return;
+      }
+      final rnd = Random.secure();
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%';
+      await user.updatePassword(List.generate(32, (_) => chars[rnd.nextInt(chars.length)]).join());
+      await prefs.setBool(flagKey, true);
+      debugPrint('Eski varsayılan şifre kapatıldı.');
+    } catch (e) {
+      debugPrint('closeLegacyDefaultPassword hatası: $e');
+    }
+  }
+
+  /// Kullanıcı belgesine bu Firebase Auth kimliğini yazar. Veritabanı kuralları
+  /// belgenin sahibini bu alanla tanır.
+  Future<bool> linkAuthUid(String userId) async {
+    final uid = currentAuthUid;
+    if (uid == null || userId.isEmpty) return false;
+    return _patchUserFields(userId, {'authUid': uid});
   }
 
   /// Firestore REST API JSON formatını standart Dart Map'e dönüştürür
@@ -1502,7 +1563,7 @@ class AppFirebaseService {
         final restFields = _toFirestoreRestFields(docData);
         final resp = await http.patch(
           docUri,
-          headers: {'Content-Type': 'application/json'},
+          headers: await _authHeaders(),
           body: jsonEncode({'fields': restFields}),
         );
         if (resp.statusCode == 200 || resp.statusCode == 201) {
@@ -1584,7 +1645,7 @@ class AppFirebaseService {
 
     try {
       final uri = Uri.parse('$_restBaseUrl/support_messages?pageSize=100&key=$_apiKey');
-      final resp = await http.get(uri);
+      final resp = await http.get(uri, headers: await _authHeaders());
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final docs = data['documents'] as List? ?? [];
@@ -1678,7 +1739,7 @@ class AppFirebaseService {
         final restFields = _toFirestoreRestFields(inst.toJson());
         final resp = await http.patch(
           docUri,
-          headers: {'Content-Type': 'application/json'},
+          headers: await _authHeaders(),
           body: jsonEncode({'fields': restFields}),
         );
         if (resp.statusCode == 200 || resp.statusCode == 201) {
@@ -1727,7 +1788,7 @@ class AppFirebaseService {
 
     try {
       final uri = Uri.parse('$_restBaseUrl/institutions?pageSize=200&key=$_apiKey');
-      final resp = await http.get(uri);
+      final resp = await http.get(uri, headers: await _authHeaders());
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final docs = data['documents'] as List? ?? [];
@@ -1768,7 +1829,7 @@ class AppFirebaseService {
 
     try {
       final uri = Uri.parse('$_restBaseUrl/institutions/$institutionId?key=$_apiKey');
-      final resp = await http.get(uri);
+      final resp = await http.get(uri, headers: await _authHeaders());
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final flat = _flattenFirestoreFields(data['fields'] as Map<String, dynamic>? ?? {});
@@ -1846,7 +1907,7 @@ class AppFirebaseService {
         final restFields = _toFirestoreRestFields(updateData);
         final resp = await http.patch(
           docUri,
-          headers: {'Content-Type': 'application/json'},
+          headers: await _authHeaders(),
           body: jsonEncode({'fields': restFields}),
         );
         if (resp.statusCode == 200 || resp.statusCode == 201) {
@@ -1907,7 +1968,7 @@ class AppFirebaseService {
         final restFields = _toFirestoreRestFields(updateData);
         final resp = await http.patch(
           docUri,
-          headers: {'Content-Type': 'application/json'},
+          headers: await _authHeaders(),
           body: jsonEncode({'fields': restFields}),
         );
         if (resp.statusCode == 200 || resp.statusCode == 201) {
@@ -1959,7 +2020,7 @@ class AppFirebaseService {
         final restFields = _toFirestoreRestFields(data);
         final resp = await http.patch(
           docUri,
-          headers: {'Content-Type': 'application/json'},
+          headers: await _authHeaders(),
           body: jsonEncode({'fields': restFields}),
         );
         if (resp.statusCode == 200 || resp.statusCode == 201) {
@@ -2356,7 +2417,7 @@ class AppFirebaseService {
 
     try {
       final docUri = Uri.parse('$_restBaseUrl/institutions/$institutionId?key=$_apiKey');
-      final resp = await http.delete(docUri);
+      final resp = await http.delete(docUri, headers: await _authHeaders());
       return resp.statusCode == 200;
     } catch (e) {
       debugPrint('deleteInstitution REST hatası: $e');
@@ -2391,12 +2452,12 @@ class AppFirebaseService {
     // 2. REST API ile sil
     try {
       final userUri = Uri.parse('$_restBaseUrl/users/$userId?key=$_apiKey');
-      final resp = await http.delete(userUri);
+      final resp = await http.delete(userUri, headers: await _authHeaders());
 
       if (email != null && email.isNotEmpty) {
         final emailDocId = email.toLowerCase().trim().replaceAll('.', '_');
         final emailUri = Uri.parse('$_restBaseUrl/user_emails/$emailDocId?key=$_apiKey');
-        await http.delete(emailUri);
+        await http.delete(emailUri, headers: await _authHeaders());
       }
 
       return resp.statusCode == 200 || resp.statusCode == 404;
@@ -2444,7 +2505,7 @@ class AppFirebaseService {
           );
           await http.patch(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: await _authHeaders(),
             body: jsonEncode({
               'fields': {
                 'role': {'stringValue': newRole},
@@ -2498,7 +2559,7 @@ class AppFirebaseService {
       );
       await http.post(
         commitUri,
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
         body: jsonEncode({
           'writes': [
             {

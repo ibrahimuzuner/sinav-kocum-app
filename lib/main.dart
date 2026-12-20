@@ -145,9 +145,12 @@ void _initServicesAsync() async {
         ),
       ).timeout(const Duration(seconds: 4));
     }
-    await AppFirebaseService().init().timeout(const Duration(seconds: 4));
+    await AppFirebaseService().init().timeout(const Duration(seconds: 7));
   } catch (e) {
     debugPrint('Firebase arka plan başlatma uyarısı: $e');
+  } finally {
+    // Oturum bekleyen işlemler (profil eşitleme, giriş) artık devam edebilir
+    AppFirebaseService().markReady();
   }
 
   // 2. Bildirim Servisi Başlatma

@@ -22,6 +22,7 @@ class NotificationService {
 
     try {
       tz.initializeTimeZones();
+      _configureLocalTimeZone();
 
       const AndroidInitializationSettings androidSettings =
           AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -92,6 +93,27 @@ class NotificationService {
       }
     } catch (e) {
       debugPrint('Bildirim servisi başlatılamadı: $e');
+    }
+  }
+
+  /// timezone paketi varsayılan olarak UTC kullanır. Yerel saat dilimi
+  /// ayarlanmazsa 20:00'ye kurulan hatırlatıcı Türkiye'de 23:00'te gelir.
+  void _configureLocalTimeZone() {
+    try {
+      final offset = DateTime.now().timeZoneOffset;
+      if (offset == const Duration(hours: 3)) {
+        tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
+        return;
+      }
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      for (final location in tz.timeZoneDatabase.locations.values) {
+        if (location.timeZone(nowMs).offset == offset.inMilliseconds) {
+          tz.setLocalLocation(location);
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('Yerel saat dilimi ayarlanamadı: $e');
     }
   }
 
@@ -237,14 +259,15 @@ class NotificationService {
     await _notificationsPlugin.cancel(2002);
   }
 
-  /// Anında test bildirimi gösterir
-  Future<void> showInstantNotification({
+  /// Anında test bildirimi gösterir.
+  /// Bildirim izni yoksa false döner (kullanıcıya ayarlardan açması söylenir).
+  Future<bool> showInstantNotification({
     required String title,
     required String body,
   }) async {
     if (!isSupportedPlatform) {
       debugPrint('[TEST BILDIRIM] $title: $body');
-      return;
+      return false;
     }
 
     if (!_isInitialized) {
@@ -252,7 +275,8 @@ class NotificationService {
     }
 
     // İzin verilmemişse kullanıcıya bildirim izni sor
-    await requestPermissions();
+    final granted = await requestPermissions();
+    if (!granted) return false;
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
       'sinav_takip_channel',
@@ -283,6 +307,7 @@ class NotificationService {
       body,
       details,
     );
+    return true;
   }
 
   /// Her gün belirlenen saatte çalışmadığı takdirde hatırlatacak periyodik alarmı kurar
@@ -291,7 +316,11 @@ class NotificationService {
     required int minute,
     required bool isEnabled,
   }) async {
-    if (!isSupportedPlatform || !_isInitialized) return;
+    if (!isSupportedPlatform) return;
+    // Uygulama açılışında ayarlar bu servisten önce yükleniyor; servis henüz
+    // başlatılmadıysa önce başlat, yoksa günlük hatırlatıcı hiç kurulmuyordu.
+    if (!_isInitialized) await init();
+    if (!_isInitialized) return;
 
     // Önceki zamanlanmış hatırlatıcıyı temizle
     await _notificationsPlugin.cancel(1001);
@@ -349,9 +378,4 @@ class NotificationService {
     }
   }
 
-  /// Tüm zamanlanmış bildirimleri iptal et
-  Future<void> cancelAllNotifications() async {
-    if (!isSupportedPlatform || !_isInitialized) return;
-    await _notificationsPlugin.cancelAll();
-  }
 }

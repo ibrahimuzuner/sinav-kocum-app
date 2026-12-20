@@ -3,10 +3,6 @@ import 'url_launcher_stub.dart'
     if (dart.library.io) 'url_launcher_io.dart';
 
 class UrlLauncherHelper {
-  static void launch(String url) {
-    launchUrlString(url);
-  }
-
   static void openMail({
     required String to,
     String? subject,

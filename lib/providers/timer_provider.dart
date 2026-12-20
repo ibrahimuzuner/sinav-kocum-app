@@ -59,11 +59,6 @@ class TimerProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  void setSelectedTopic(TopicModel? topic) {
-    _selectedTopic = topic;
-    notifyListeners();
-  }
-
   void setPomodoroDurations({required int studyMinutes, required int restMinutes}) {
     if (_status == TimerStatus.running) return;
     _pomodoroStudyMinutes = studyMinutes;

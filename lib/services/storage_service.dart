@@ -151,10 +151,6 @@ class StorageService {
     await _prefs?.setString(_keySchedule, raw);
   }
 
-  Future<void> clearScheduleItems() async {
-    await _prefs?.remove(_keySchedule);
-  }
-
   // --- MOCK EXAMS (DENEMELER) ---
   List<MockExamModel> loadMockExams() {
     final raw = _prefs?.getString(_keyMockExams);
@@ -281,14 +277,16 @@ class StorageService {
     }
   }
 
-  String? getLastAuthPassword() {
-    return _prefs?.getString('last_auth_password');
+  /// Eski sürümler şifreyi telefonda düz metin olarak saklıyordu. Yeni sürüm
+  /// şifre saklamaz (oturumu Firebase Authentication tutar). Bu ikisi sadece
+  /// güncelleme sonrası bir kerelik otomatik yeniden giriş içindir.
+  String? getLegacyAuthPassword() {
+    final pwd = _prefs?.getString('last_auth_password');
+    return (pwd != null && pwd.isNotEmpty) ? pwd : null;
   }
 
-  Future<void> setLastAuthPassword(String password) async {
-    if (password.isNotEmpty) {
-      await _prefs?.setString('last_auth_password', password);
-    }
+  Future<void> clearLegacyAuthPassword() async {
+    await _prefs?.remove('last_auth_password');
   }
 
   Future<void> clearUserProfile() async {

@@ -88,15 +88,24 @@ class SocialAuthHelper {
     final studyProvider = Provider.of<StudyProvider>(context, listen: false);
 
     final examToSave = role == 'teacher' ? 'Öğretmen / Koç' : (targetExam ?? ExamTypes.availableExams.first);
-    final newProfile = await userProvider.registerSocialUser(
-      email: account.email,
-      displayName: account.displayName,
-      role: role,
-      targetExam: examToSave,
-      targetDepartment: role == 'teacher'
-          ? (teacherBranch != null && teacherBranch.isNotEmpty ? teacherBranch : 'Öğretmen / Eğitim Koçu')
-          : null,
-    );
+    final UserProfileModel newProfile;
+    try {
+      newProfile = await userProvider.registerSocialUser(
+        email: account.email,
+        displayName: account.displayName,
+        role: role,
+        targetExam: examToSave,
+        targetDepartment: role == 'teacher'
+            ? (teacherBranch != null && teacherBranch.isNotEmpty ? teacherBranch : 'Öğretmen / Eğitim Koçu')
+            : null,
+      );
+    } catch (e) {
+      debugPrint('Sosyal kayıt hatası: $e');
+      if (context.mounted) {
+        _showError(context, 'Kayıt tamamlanamadı. İnternet bağlantını kontrol edip tekrar dene.');
+      }
+      return;
+    }
 
     studyProvider.setCurrentExam(newProfile.targetExam);
     await studyProvider.clearSchedule();

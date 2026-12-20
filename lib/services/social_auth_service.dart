@@ -68,8 +68,6 @@ class SocialAuthService {
   static bool get appleSignInSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-  /// Geriye dönük uyumluluk için
-  static bool get appleSignInEnabled => appleSignInSupported;
 
   /// Google ile giriş Android ve iOS uygulamalarında destekleniyor.
   /// Web için ayrı bir akış gerekiyor.

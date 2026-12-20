@@ -182,6 +182,35 @@ class _AuthScreenState extends State<AuthScreen> {
             children: [
               const SizedBox(height: 10),
 
+              // Güvenlik güncellemesi sonrası yeniden giriş uyarısı
+              Builder(builder: (context) {
+                final msg = Provider.of<UserProvider>(context).sessionMessage;
+                if (msg == null) return const SizedBox.shrink();
+                return Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFA5B4FC)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.lock_outline_rounded, color: Color(0xFF4F46E5), size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          msg,
+                          style: const TextStyle(fontSize: 13, color: Color(0xFF312E81), height: 1.35),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+
               // Logo & Başlık
               Center(
                 child: Stack(

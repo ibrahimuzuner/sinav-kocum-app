@@ -48,9 +48,6 @@ class InstitutionModel {
   int get studentCount => studentIds.length;
 
   bool isOwner(String coachId) => ownerCoachId == coachId;
-  bool isMember(String coachId) => coachIds.contains(coachId);
-  bool isPendingCoach(String coachId) => pendingCoachIds.contains(coachId);
-
   Map<String, dynamic> toJson() {
     return {
       'id': id,

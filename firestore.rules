@@ -1,0 +1,149 @@
+rules_version = '2';
+
+// Sınav Koçun - Firestore güvenlik kuralları
+//
+// Temel ilkeler:
+//  - Veritabanına sadece uygulamada giriş yapmış kullanıcılar erişebilir
+//    (eskiden internetteki herkes okuyup silebiliyordu).
+//  - Üyelik (premium), rol ve deneme süresini sadece yönetici değiştirebilir.
+//  - Bir hesabı sadece sahibi veya yönetici silebilir.
+//  - Kurum onayı/silme sadece yöneticide.
+//  - Listede olmayan koleksiyonlar tamamen kapalıdır.
+//
+// Yayınlama: Firebase Console > Firestore Database > Rules sekmesine bu dosyanın
+// içeriğini yapıştırıp "Publish". ÖNCE yeni uygulama sürümünün (1.0.50) mağazalarda
+// yayında olması gerekir; eski sürümler giriş anahtarı göndermediği için çalışmaz.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Yönetici: uygulamadaki yönetici listesiyle aynı, e-postası doğrulanmış olmalı
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'ibrahimuzuner@hotmail.com',
+          'ibrahim.uzuner@icloud.com',
+          'ibrahimuzuner@icloud.com',
+          'fearmynova@hotmail.com'
+        ];
+    }
+
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // user_emails belge adı: e-postadaki noktalar alt çizgi olur
+    function authEmailKey() {
+      return authEmail().replace('[.]', '_');
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // ---------------- KULLANICILAR ----------------
+    match /users/{userId} {
+      // Sadece yöneticinin değiştirebildiği alanlar
+      function protectedKeys() {
+        return ['role', 'isPremium', 'membershipPlan', 'premiumExpiresAt', 'trialEndsAt', 'authUid', 'email'];
+      }
+
+      function isOwner() {
+        return signedIn() && resource.data.get('authUid', '') == request.auth.uid;
+      }
+
+      // Güncelleme sonrası ilk girişte: e-postası eşleşen kullanıcı, sahibi
+      // henüz belli olmayan kendi belgesine giriş kimliğini yazabilir
+      function isClaimingOwnDoc() {
+        return signedIn()
+          && resource.data.get('authUid', '') == ''
+          && resource.data.get('email', '') == authEmail()
+          && request.resource.data.authUid == request.auth.uid
+          && !changedKeys().hasAny(['role', 'isPremium', 'membershipPlan', 'premiumExpiresAt', 'trialEndsAt', 'email']);
+      }
+
+      // Öğretmen / kurum işlemlerinde başka kullanıcının belgesinde değişebilecek alanlar
+      // (ödev, mesaj, koç notu, deneme, program, öğretmen ve kurum bağlantısı)
+      function collaborationKeys() {
+        return ['teacherId', 'teacherName', 'teacherEmail',
+                'institutionId', 'institutionName', 'institutionRole', 'institutionStatus', 'institutionLogoBase64',
+                'assignmentsJson', 'messagesJson', 'coachNote', 'coachNoteUpdatedAt',
+                'mockExamsJson', 'scheduleItemsJson'];
+      }
+
+      allow read: if signedIn();
+
+      allow create: if isAdmin() || (
+        signedIn()
+        && userId == request.resource.data.id
+        && request.resource.data.authUid == request.auth.uid
+        && request.resource.data.email == authEmail()
+        && request.resource.data.get('isPremium', false) == false
+        && request.resource.data.get('role', 'student') in ['student', 'teacher']
+      );
+
+      allow update: if isAdmin()
+        || (isOwner() && !changedKeys().hasAny(protectedKeys()))
+        || isClaimingOwnDoc()
+        || (signedIn() && changedKeys().hasOnly(collaborationKeys()));
+
+      allow delete: if isAdmin() || isOwner();
+    }
+
+    // ---------------- E-POSTA İNDEKSİ ----------------
+    match /user_emails/{emailKey} {
+      function inviteKeys() {
+        return ['email', 'pendingTeacherId', 'pendingTeacherName', 'pendingTeacherEmail'];
+      }
+
+      allow read: if signedIn();
+
+      allow create: if isAdmin()
+        || (signedIn() && emailKey == authEmailKey())
+        || (signedIn() && request.resource.data.keys().hasOnly(inviteKeys()));
+
+      allow update: if isAdmin()
+        || (signedIn() && emailKey == authEmailKey())
+        || (signedIn() && changedKeys().hasOnly(inviteKeys()));
+
+      allow delete: if isAdmin() || (signedIn() && emailKey == authEmailKey());
+    }
+
+    // ---------------- KURUMLAR ----------------
+    match /institutions/{institutionId} {
+      allow read: if signedIn();
+
+      // Yeni kurum başvurusu her zaman "onay bekliyor" durumunda açılır
+      allow create: if isAdmin()
+        || (signedIn() && request.resource.data.status == 'pending');
+
+      // Onay durumu, sahip değişikliği ve yönetici notu sadece yöneticide
+      allow update: if isAdmin()
+        || (signedIn() && !changedKeys().hasAny(['status', 'approvedAt', 'adminNote', 'ownerCoachId']));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------------- DESTEK MESAJLARI ----------------
+    match /support_messages/{messageId} {
+      allow create: if signedIn();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------------- HERKESE AÇIK İSTATİSTİK (web sitesindeki Türkiye haritası) ----------------
+    match /public_stats/{docId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+
+    // Diğer her şey kapalı
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
